@@ -121,8 +121,10 @@ def test_every_step_applies_without_gl_and_keeps_the_editor_sane():
         tutorial.apply(editor, camera)
         assert editor.tool in ("build", "paint", "erase", "select", "stamp"), step.key
         assert 0.0 <= camera.board_rotation < 360.0 or step.key == "intro"
-    # a curva do passo 8 fica no mapa
-    assert editor.map.get(6, 6, 15) >= 0
+    # o passo das curvas deixa a estrada e o portal na cena
+    road = editor.map.get(3, 0, 17)
+    assert road >= 0 and editor.map.materials[road].texture == "cobblestone"
+    assert editor.map.get(18, 4, 17) >= 0, "o vértice do portal fica acima do fim da estrada"
 
 
 def test_demo_scene_has_one_luminous_block_and_one_lantern():
@@ -186,13 +188,15 @@ def test_arch_is_a_bezier_curve():
     assert editor.stamp_curve() is False
 
 
-def test_p_key_toggles_the_projection():
+def test_p_key_cycles_the_three_views():
     editor = _editor()
-    editor.camera.perspective = False
+    assert editor.view_mode == "isometrica"
     assert editor.handle_key(glfw.KEY_P, glfw.PRESS, 0) is True
-    assert editor.camera.perspective is True
+    assert editor.view_mode == "topo" and editor.camera.perspective is False
     editor.handle_key(glfw.KEY_P, glfw.PRESS, 0)
-    assert editor.camera.perspective is False
+    assert editor.view_mode == "perspectiva" and editor.camera.perspective is True
+    editor.handle_key(glfw.KEY_P, glfw.PRESS, 0)
+    assert editor.view_mode == "isometrica" and editor.camera.perspective is False
 
 
 def test_particles_live_shrink_and_build_geometry():

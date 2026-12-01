@@ -71,6 +71,8 @@ DRAG_ARM_DELAY = 0.14
 DRAG_DISTANCE = 6.0
 MAX_GRID_SPACING = 8
 ARCH_SEGMENTS = 64          # amostras da curva de Bézier do arco (tecla B)
+ROAD_SAMPLES = 72           # amostras da curva da estrada (B, 3 cliques)
+ARCH_LEG = 2                # altura das pernas do portal antes do semicírculo
 TEXTURE_FILTERS = ("Todas", "Luz", "Pedra", "Madeira", "Concreto", "Natureza", "Favoritas")
 TEXTURE_CATEGORY = {
     # luz: o mesmo nome de bloco que `src/world/light_blocks.py` reconhece, então
@@ -127,6 +129,14 @@ class MapEditor:
         self.shadows_enabled = True
         self._shadows_dirty = True
         self._shadows_cooldown = 0.0
+        # vistas (P): isométrica, topo (planta) e perspectiva
+        self.view_mode = "isometrica"
+        # estrada/portal (B): 3 cliques (P0, P1, P2) desenham a curva; Shift+B é o portal
+        self.curve_mode: str | None = None
+        self.curve_points: list[tuple[int, int, int]] = []
+        self.road_direction = (1, 0)       # último sentido da estrada (orienta o portal)
+        self.curve_preview_mesh = None
+        self._curve_preview_key = None
         # modo tutorial: cartão sobre o canvas, dicas por critério e demonstração ao vivo
         self.tutorial: Tutorial | None = None
         self.tutorial_quad = None
@@ -252,6 +262,9 @@ class MapEditor:
         self._lights_cache = None
         self._shadows_dirty = True
         self.cursor = None
+        self.curve_mode = None
+        self.curve_points = []
+        self._clear_curve_preview()
         if self.camera is not None:
             self.bind_camera(self.camera)   # enquadra o volume novo
         self._after_change(message)
@@ -390,6 +403,7 @@ class MapEditor:
             self._rebuild_preview()
         if self._cursor_preview_dirty:
             self._rebuild_cursor_preview()
+        self._update_curve_preview()
         self._update_particles(float(dt))
         if self.tutorial is not None and self.tutorial.active:
             self.tutorial.update(float(dt), self, self.camera)
@@ -994,6 +1008,9 @@ class MapEditor:
         if not self.click_pending:
             return False
         self.click_pending = False
+        if self.curve_mode is not None:
+            self._curve_click()
+            return True
         result = self.apply_current_tool(tool_override=self._mouse_button_tool())
         self._last_drag_cell = self.cursor
         self._last_drag_mouse = self.last_mouse
@@ -1273,6 +1290,9 @@ class MapEditor:
             if self.save_map() is not None:
                 self.exit_requested = True
             return True
+        if key == glfw.KEY_ESCAPE and self.curve_mode is not None:
+            self._cancel_curve()
+            return True
         if key == glfw.KEY_ESCAPE:
             if self.exit_pending:
                 self.exit_pending = False
@@ -1352,15 +1372,10 @@ class MapEditor:
             step = -1 if shift else 1
             return self.select_texture((self.texture_index + step) % len(self.atlas.tile_names))
         if key == glfw.KEY_P and not control:
-            if self.camera is None:
-                self.status = "Sem câmera para trocar a projeção."
-                return True
-            self.camera.perspective = not self.camera.perspective
-            self.status = "Projeção: " + ("perspectiva." if self.camera.perspective else "ortográfica.")
-            self._update_hud()
+            self.cycle_view()
             return True
         if key == glfw.KEY_B and not control:
-            return self.stamp_curve()
+            return self._start_curve("arco" if shift else "estrada")
         if key == glfw.KEY_J and not control:
             self.toggle_shadows()
             return True
@@ -1629,6 +1644,197 @@ class MapEditor:
     # ------------------------------------------------------------------
     # HUD / render
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Vistas (P) e estrada/portal (B)
+    # ------------------------------------------------------------------
+    VIEW_MODES = ("isometrica", "topo", "perspectiva")
+    VIEW_LABELS = {"isometrica": "isométrica", "topo": "topo (planta)", "perspectiva": "perspectiva"}
+
+    def set_view(self, mode: str) -> bool:
+        """Troca a vista da câmera: isométrica, topo (planta) ou perspectiva."""
+        if mode not in self.VIEW_MODES:
+            return False
+        self.view_mode = mode
+        self._apply_view()
+        self.status = f"Vista: {self.VIEW_LABELS[mode]}."
+        self._update_hud()
+        return True
+
+    def cycle_view(self) -> str:
+        """P cicla isométrica → topo → perspectiva; a topo serve para desenhar ruas no plano."""
+        index = (self.VIEW_MODES.index(self.view_mode) + 1) % len(self.VIEW_MODES)
+        self.set_view(self.VIEW_MODES[index])
+        return self.view_mode
+
+    def _apply_view(self) -> None:
+        camera = self.camera
+        if camera is None:
+            return
+        if self.view_mode == "topo":
+            camera.perspective = False
+            camera.yaw = 0.0
+            camera.pitch = math.radians(89.0)   # de cima, sem virar o look_at
+        elif self.view_mode == "perspectiva":
+            camera.perspective = True
+            camera.yaw = math.radians(camera.DEFAULT_YAW_DEGREES)
+            camera.pitch = math.radians(camera.DEFAULT_PITCH_DEGREES)
+        else:
+            camera.perspective = False
+            camera.yaw = math.radians(camera.DEFAULT_YAW_DEGREES)
+            camera.pitch = math.radians(camera.DEFAULT_PITCH_DEGREES)
+
+    def _start_curve(self, mode: str) -> bool:
+        """B: estrada (3 cliques) ou Shift+B: portal (1 clique)."""
+        if self.curve_mode == mode:
+            self._cancel_curve()
+            return True
+        self.curve_mode = mode
+        self.curve_points = []
+        self._clear_curve_preview()
+        if mode == "estrada":
+            self.status = ("Estrada: clique o início (P0). O 2º clique é o controle da curva; "
+                           "o 3º é o fim. Esc cancela.")
+        else:
+            self.status = "Portal: clique onde ele fica. Esc cancela."
+        self._update_hud()
+        return True
+
+    def _cancel_curve(self) -> None:
+        self.curve_mode = None
+        self.curve_points = []
+        self._clear_curve_preview()
+        self.status = "Curva cancelada."
+        self._update_hud()
+
+    def _curve_click(self) -> None:
+        if self.cursor is None:
+            return
+        if self.curve_mode == "arco":
+            self._build_arch(tuple(self.cursor))
+            self.curve_mode = None
+            self._clear_curve_preview()
+            return
+        self.curve_points.append(tuple(self.cursor))
+        if len(self.curve_points) >= 3:
+            self.build_road(self.curve_points[0], self.curve_points[1], self.curve_points[2])
+            self.curve_mode = None
+            self.curve_points = []
+            self._clear_curve_preview()
+        else:
+            self.status = ("Estrada: clique o controle (P1) — a curva encosta nele."
+                           if len(self.curve_points) == 1 else
+                           "Estrada: clique o fim (P2).")
+            self._update_hud()
+
+    def road_cells(self, p0, p1, p2, width: int = 1) -> list[tuple[int, int, int]]:
+        """Células da estrada: Bézier quadrática P0→P1→P2, com largura perpendicular."""
+        width = max(1, int(width))
+        half = (width - 1) // 2
+        offsets = range(-half, width - half)
+        cells: list[tuple[int, int, int]] = []
+        for index in range(ROAD_SAMPLES + 1):
+            t = index / ROAD_SAMPLES
+            x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
+            z = (1 - t) ** 2 * p0[2] + 2 * (1 - t) * t * p1[2] + t * t * p2[2]
+            dx = 2 * (1 - t) * (p1[0] - p0[0]) + 2 * t * (p2[0] - p1[0])
+            dz = 2 * (1 - t) * (p1[2] - p0[2]) + 2 * t * (p2[2] - p1[2])
+            base_x, base_z = int(round(x)), int(round(z))
+            for offset in offsets:
+                if abs(dx) >= abs(dz):
+                    cells.append((base_x, p0[1], base_z + offset))
+                else:
+                    cells.append((base_x + offset, p0[1], base_z))
+        return list(dict.fromkeys(cells))
+
+    def _road_material(self) -> VoxelMaterial:
+        """A estrada é sempre cubo cheio (a textura/cor/luz atuais, sem o item)."""
+        material = self.current_material()
+        return VoxelMaterial(material.color, material.texture, material.light, "")
+
+    def build_road(self, p0, p1, p2, width: int | None = None) -> bool:
+        width = max(1, int(width if width is not None else self.brush_size))
+        cells = [cell for cell in self.road_cells(p0, p1, p2, width) if self.map.in_bounds(*cell)]
+        if not cells:
+            self.status = "A estrada não cai dentro do volume."
+            return False
+        self._push_undo()
+        material = self.map.add_material(self._road_material())
+        painted = placed = 0
+        for x, y, z in cells:
+            if self.map.get(x, y, z) >= 0:
+                self.map.set(x, y, z, material)          # pinta o chão
+                painted += 1
+            elif not self.project.occupied(x, y, z):
+                self.map.set(x, y, z, material)          # abre caminho no vazio
+                placed += 1
+        dx = abs(p2[0] - p0[0])
+        dz = abs(p2[2] - p0[2])
+        self.road_direction = (1, 0) if dx >= dz else (0, 1)
+        self._after_change(f"Estrada: {painted} células pintadas, {placed} criadas.")
+        return True
+
+    def arch_cells(self, cell, direction: tuple[int, int] | None = None,
+                   span: int | None = None) -> list[tuple[int, int, int]]:
+        """Portal: pernas + semicírculo, atravessado na direção perpendicular à estrada."""
+        x0, y0, z0 = cell
+        direction = direction or self.road_direction
+        radius = max(2, (span if span is not None else (2 * max(2, self.brush_size) + 1)) // 2)
+        along_x = direction[0] != 0            # estrada em x → portal atravessa z
+        cells: list[tuple[int, int, int]] = []
+
+        def put(offset: int, height: int) -> None:
+            if along_x:
+                cells.append((x0, y0 + height, z0 + offset))
+            else:
+                cells.append((x0 + offset, y0 + height, z0))
+
+        for side in (-radius, radius):
+            for height in range(ARCH_LEG + 1):
+                put(side, height)
+        for step in range(25):
+            theta = math.pi * step / 24
+            put(int(round(radius * math.cos(theta))),
+                ARCH_LEG + int(round(radius * math.sin(theta))))
+        return list(dict.fromkeys(cells))
+
+    def _build_arch(self, cell) -> bool:
+        cells = [c for c in self.arch_cells(cell) if self.map.in_bounds(*c)]
+        cells = [c for c in cells if not self.project.occupied(*c)]
+        if not cells:
+            self.status = "O portal não cabe aqui."
+            return False
+        self._push_undo()
+        material = self.map.add_material(self._road_material())
+        for x, y, z in cells:
+            self.map.set(x, y, z, material)
+        self._after_change(f"Portal: {len(cells)} voxels.")
+        return True
+
+    def _update_curve_preview(self) -> None:
+        """Enquanto a estrada tem P0 e P1, o cursor é o P2: mostra o traçado antes do 3º clique."""
+        if self.curve_mode != "estrada" or len(self.curve_points) < 2 or self.cursor is None:
+            self._clear_curve_preview()
+            return
+        points = (self.curve_points[0], self.curve_points[1], tuple(self.cursor))
+        if points == self._curve_preview_key:
+            return
+        self._curve_preview_key = points
+        self._clear_curve_preview(keep_key=True)
+        preview = VoxelObject(self.map.size, "preview", "object")
+        material = preview.add_material(self._road_material())
+        for x, y, z in self.road_cells(*points, max(1, self.brush_size)):
+            if 0 <= x < self.map.size[0] and 0 <= z < self.map.size[2] and y + 1 < self.map.size[1]:
+                preview.set(x, y + 1, z, material)     # um bloco acima: não briga com o piso
+        data = build_mesh_data(preview, self.atlas)
+        self.curve_preview_mesh = self._make_mesh(data)
+
+    def _clear_curve_preview(self, keep_key: bool = False) -> None:
+        if self.curve_preview_mesh is not None:
+            self.curve_preview_mesh.delete()
+            self.curve_preview_mesh = None
+        if not keep_key:
+            self._curve_preview_key = None
+
     def _update_hud(self) -> None:
         if self.hud is None:
             return
@@ -1763,6 +1969,9 @@ class MapEditor:
             self.particle_renderer.upload(self.particles, self.atlas.uv_for("white_concrete"))
             self.particle_renderer.draw()
 
+        if self.curve_preview_mesh is not None:
+            self._draw_alpha_mesh(shader, projection, view, model, self.curve_preview_mesh, (0.0, 0.0, 0.0), 0.5)
+
         active_tool = self._mouse_button_tool()
         if active_tool == "stamp" and self.preview_mesh is not None and self.cursor is not None:
             self._draw_alpha_mesh(shader, projection, view, model, self.preview_mesh, self.cursor, 0.42)
@@ -1818,6 +2027,9 @@ class MapEditor:
         if self.shadows is not None:
             self.shadows.delete()
             self.shadows = None
+        if self.curve_preview_mesh is not None:
+            self.curve_preview_mesh.delete()
+            self.curve_preview_mesh = None
         if self.tutorial_quad is not None:
             self.tutorial_quad.delete()
             self.tutorial_quad = None

@@ -38,8 +38,8 @@ para enriquecer o texto de cada cartão, não para trocar os critérios.
 | 4 | Translação | 09 | setas movem o banco | “P' = P + T; com w=1 vira matriz 4×4, igual às outras transformações.” |
 | 5 | Escala | 10 | `F7`/`F6`, `+`/`-` | “Escala multiplica coordenadas; fora da origem ela também desloca.” |
 | 6 | Rotação | 11–12 | `R` no carimbo, `Q`/`E` no tabuleiro | “Girar em torno de um ponto = translação + rotação + translação inversa; em 3D, Euler.” |
-| 7 | Projeções | 14, 18 | `P` alterna na hora | “Ortográfica preserva paralelas; a perspectiva divide por w e converge.” |
-| 8 | Curvas | 21 | `B` carimba o arco | “Bézier amostrada: muitos segmentos parecem suaves, poucos ficam poligonais.” |
+| 7 | Projeções | 14, 18 | `P` cicla isométrica → topo → perspectiva | “A topo é a planta para desenhar as ruas; a perspectiva conferir em primeira pessoa.” |
+| 8 | Curvas | 21 | `B` desenha a estrada (P0, controle, P2); `Shift+B` o portal | “Bézier amostrada em células: a rua curva e o portal no fim dela.” |
 | 9 | Superfícies | 22 | aba Texturas, plataforma | “S(u,v) aproximada por triângulos; cada face tem normal e UV.” |
 | 10 | Iluminação | 26 | lâmpada acesa, luzes pontuais | “Ambiente + difusa (N·L) + especular; a normal decide o quanto cada face recebe.” |
 | 11 | Sombra | 26 | `J` liga/desliga, torre | “Sombra é oclusão: raio do ponto até o sol; penumbra com vários raios.” |

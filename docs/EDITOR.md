@@ -103,8 +103,10 @@ e a moldura/área de desenho acompanham a resolução.
 | Biblioteca: escolher / carimbar | `↑`/`↓` / `Enter` |
 | Biblioteca: duplicar / excluir arquivo | `D` / `Delete` (duas vezes) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Y` |
-| Alternar projeção ortográfica/perspectiva | `P` (PageUp/PageDown inclinam na perspectiva) |
-| Carimbar arco (curva de Bézier) | `B` (no cursor; raio segue o pincel) |
+| Alternar vista: isométrica → topo (planta) → perspectiva | `P` (PageUp/PageDown inclinam na perspectiva) |
+| Estrada em curva (3 cliques: início, controle, fim) | `B` (largura do pincel) |
+| Portal sobre a estrada (pernas + semicírculo) | `Shift+B` (clique onde fica) |
+| Cancelar estrada/portal | `Esc` |
 | Ligar/desligar sombra do sol | `J` |
 | Abrir/fechar o modo tutorial | `F1` ou botão **Tutorial** |
 | Rotacionar câmera | `Q` / `E` |
@@ -160,8 +162,8 @@ cada cartão diz de que aula vem o conceito.
 | 4 | Translação | 09 | matriz 4×4, setas movem o objeto, pan da câmera |
 | 5 | Escala | 10 | volume, pincel e escala da HUD |
 | 6 | Rotação | 11–12 | matriz de rotação, Euler, carimbo (R) e tabuleiro (Q/E) |
-| 7 | Projeções | 14, 18 | ortográfica × perspectiva, P interativo |
-| 8 | Curvas | 21 | Bézier amostrada em voxels (B) |
+| 7 | Projeções | 14, 18 | três vistas (isométrica/topo/perspectiva), topo para ruas |
+| 8 | Curvas | 21 | estrada em 3 cliques (B) e portal (Shift+B) |
 | 9 | Superfícies | 22 | S(u,v), normais, UV, culling, superfícies parciais |
 | 10 | Iluminação | 26 | ambiente + difusa (N·L) + pontuais |
 | 11 | Sombra | 26 | raios do sol, janela 48×32×48, penumbra; J |
@@ -392,6 +394,29 @@ O editor reaproveita o modelador do mundo, mas com três cuidados de textura:
   (para usar em cubo) e a `_sprite`, com alpha, que os itens usam;
 - **luz**: material luminoso recebe a cor quente do bloco (`light_blocks`) como
   no mundo, em vez de estourar para branco em cima da cor do material.
+
+## 🛣️ Estradas e portais (mapas de RPG)
+
+Três vistas (tecla `P`) ajudam a montar o mapa:
+
+- **isométrica**: a vista de trabalho, com volume;
+- **topo (planta)**: câmera ortográfica olhando de cima, para desenhar ruas no
+  plano sem a distorção do ângulo;
+- **perspectiva**: para conferir a rua em primeira pessoa (PageUp/PageDown
+  inclinam, como no jogo).
+
+**Estrada (`B`)**: são três cliques — o início (P0), o controle da curva (P1) e
+o fim (P2). A curva é `B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2`, amostrada em 72
+pontos e arredondada para células; a largura é a do pincel e a estrada pinta o
+chão (ou abre caminho no vazio). Depois do segundo clique o traçado aparece em
+fantasma antes de você fechar a estrada; `Esc` cancela.
+
+**Portal (`Shift+B`)**: um clique coloca o arco (duas pernas + semicírculo) de
+través na direção da última estrada — é o portal da vila no fim da rua. Ele só
+ocupa células vazias, então não come a estrada.
+
+A estrada usa a textura/cor atuais (sempre em cubo cheio) e entra no desfazer
+como uma operação só.
 
 ## 🏗️ Arquitetura
 
