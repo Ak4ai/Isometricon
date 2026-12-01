@@ -75,7 +75,10 @@ class Shader:
         gl.glUseProgram(self.program_id)
         self.sampler_units = self._assign_sampler_units(self.program_id)
         _copy_uniforms(old, self.program_id)
-        gl.glUseProgram(int(previous))
+        # quem estava desenhando com ESTE shader continua no shader: a variante nova,
+        # não a antiga (senão os uniforms seguintes iam para o programa errado)
+        target = self.program_id if int(previous) == old else int(previous)
+        gl.glUseProgram(target if target == 0 or gl.glIsProgram(target) else 0)
 
     def _build(self, defines: Tuple[str, ...]) -> int:
         vertex_source = self._with_defines(self._read_source(self.vertex_path), defines)
@@ -103,9 +106,12 @@ class Shader:
         # Todo sampler precisa de uma unidade própria e estável. Em especial,
         # um sampler3D com unidade padrão 0 colide com o sampler2D do atlas e
         # o driver recusa o draw (GL_INVALID_OPERATION) no macOS.
+        # compilar a variante não pode desligar o programa que já estava em uso:
+        # o desenho corrente continua no shader dele (e os uniforms seguintes valem)
+        previous = int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM))
         gl.glUseProgram(program_id)
         self.sampler_units = self._assign_sampler_units(program_id)
-        gl.glUseProgram(0)
+        gl.glUseProgram(previous if previous and gl.glIsProgram(previous) else 0)
         log_samplers(program_id, self.sampler_units, os.path.basename(self.fragment_path))
         return program_id
 
@@ -266,7 +272,11 @@ class Shader:
 
     def delete(self) -> None:
         """Libera a memória da GPU ocupada pelo programa de shader."""
-        if hasattr(self, "program_id") and self.program_id:
+        if getattr(self, "program_id", 0):
+            current = int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM))
+            if current == self.program_id:
+                gl.glUseProgram(0)      # não dá para apagar o programa em uso
+        if getattr(self, "program_id", 0):
             gl.glDeleteProgram(self.program_id)
             self.program_id = 0
             self._uniform_cache.clear()

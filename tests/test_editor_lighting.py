@@ -1,3 +1,5 @@
+import pytest
+
 from src.editor.lighting import MAX_POINT_LIGHTS, collect_lights
 from src.editor.map_project import MapProject, PlacedObject
 from src.editor.voxel_object import VoxelMaterial, VoxelObject
@@ -118,3 +120,35 @@ def test_editor_atlas_has_the_minecraft_light_textures():
                  "campfire_log_lit", "candle_lit", "end_rod", "shroomlight"):
         assert name in atlas.tile_names, name
         assert atlas.tile_rects[name] != atlas.tile_rects["white_concrete"]
+
+
+def test_light_colour_comes_from_the_glowing_block():
+    """A lanterna branca emite luz quente; um bloco pintado pelo usuário mantém a cor dele."""
+    from src.editor.items import ITEMS
+
+    base = VoxelObject((6, 3, 6), "mapa", "map")
+    item = next(i for i in ITEMS if i.block == "lantern[hanging=false]")
+    lantern = base.add_material(VoxelMaterial((255, 255, 255), item.texture, item.light, item.block))
+    base.set(0, 1, 0, lantern)
+    painted = base.add_material(VoxelMaterial((120, 200, 255), "yellow_concrete", 12))
+    base.set(5, 1, 5, painted)
+    lights = collect_lights(MapProject(base))
+    by_position = {tuple(round(v, 2) for v in light.position): light for light in lights}
+    assert by_position[(0.5, 1.5, 0.5)].color == pytest.approx((1.0, 0.78, 0.38), abs=0.02)
+    assert by_position[(5.5, 1.5, 5.5)].color == pytest.approx((120 / 255, 200 / 255, 1.0), abs=0.02)
+
+
+def test_world_structure_light_matches_the_editor_colour():
+    """O objeto exportado acende com a mesma cor quente do editor (não com a cor da superfície)."""
+    from src.editor.lighting import collect_structure_lights
+    from src.editor.room_structures import object_schematic
+
+    lantern = VoxelObject.load("assets/objects/lanterna.json")
+
+    class Placed:
+        schematic = object_schematic(lantern, "lanterna")
+        origin = (2, 0, 3)
+
+    lights = collect_structure_lights([Placed()])
+    assert lights
+    assert all(light.color == pytest.approx((1.0, 0.78, 0.38), abs=0.02) for light in lights)
