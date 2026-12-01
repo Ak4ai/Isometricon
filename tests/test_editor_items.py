@@ -229,3 +229,12 @@ def test_light_tint_only_boosts_cubes_not_items():
 
     plain = _tint(VoxelMaterial((255, 255, 255), "stone"))
     assert tuple(plain) == (1.0, 1.0, 1.0)
+
+
+def test_sprite_texture_variants_also_light_up():
+    """Escolher a variante _sprite (a que tem alpha) na aba Texturas também acende o material."""
+    editor = MapEditor(create_gl=False)
+    for name, level in (("lantern_sprite", 12), ("torch_sprite", 12), ("candle_sprite", 8),
+                        ("lantern", 12), ("glowstone", 15), ("stone", 0)):
+        editor.select_texture(editor.atlas.tile_names.index(name))
+        assert editor.current_light == level, (name, editor.current_light)

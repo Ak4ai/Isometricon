@@ -730,7 +730,10 @@ class MapEditor:
         (o mesmo mapa que o mundo usa nas construções) resolve lanterna, tocha,
         glowstone, vela etc.
         """
-        found = light_for_block(texture)
+        # as variantes "_sprite" do atlas (lanterna/tocha/vela com alpha) são o mesmo
+        # bloco luminoso para efeito de luz: escolher a textura também acende
+        base = texture[:-7] if texture.endswith("_sprite") else texture
+        found = light_for_block(base)
         return int(found[0]) if found is not None else 0
 
     def _sync_light_with_texture(self) -> None:

@@ -126,8 +126,9 @@ sombras, emissão, partículas), como o editor implementa e, em destaque, a
 **nossa parte**. Sem pesos e sem tabela de nota: é um roteiro didático para a
 apresentação. O editor se arruma sozinho para o passo — escolhe a ferramenta, a
 cor, o item, a aba, a rotação, a projeção, liga a sombra e solta as partículas —
-e a cena de demonstração (`build_demo_project`) já tem piso, itens parciais,
-torre, lâmpadas e um objeto carimbado.
+e a cena de demonstração (`build_demo_project`) já tem piso, itens parciais, torre,
+**uma lanterna e um bloco luminoso** (as duas fontes de luz) e um objeto carimbado
+para a translação/rotação.
 
 ```bash
 python src/main.py --tutorial        # começa no primeiro passo, na cena de demonstração

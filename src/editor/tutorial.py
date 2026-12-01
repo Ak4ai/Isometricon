@@ -112,8 +112,8 @@ STEPS: tuple[TutorialStep, ...] = (
         summary="A projeção leva o espaço da câmera para o clip: a ortográfica preserva paralelas, a perspectiva divide por w.",
         bullets=(
             "Ortográfica (padrão): paralelas continuam paralelas — a isométrica clássica, sem distorção.",
-            "P: perspectiva com FOV de 18°; PageUp/PageDown inclinam a câmera nesse modo.",
-            "Só a matriz de projeção muda; a cena e o modelo continuam os mesmos.",
+            "Perspectiva: os raios convergem e o que está longe fica menor (FOV de 18°).",
+            "Aperte P neste passo: só a matriz de projeção muda, a cena e o modelo continuam os mesmos.",
         ),
         ours=("O interruptor de projeção no editor (tecla P), com a matriz do jogo.",),
         demo="projection",
@@ -373,8 +373,6 @@ class Tutorial:
         demo = self.step.demo
         if camera is not None and demo == "rotate":
             camera.board_rotation = (camera.board_rotation + 18.0 * dt) % 360.0
-        elif camera is not None and demo == "projection":
-            camera.perspective = int(self._elapsed / 3.0) % 2 == 1
         elif demo == "translate" and editor.objects and self._is_demo(editor):
             self._translate_timer = getattr(self, "_translate_timer", 0.0) + dt
             if self._translate_timer >= 1.2:
@@ -438,8 +436,10 @@ class Tutorial:
         editor.stamp_rotation = 90
 
     def _demo_projection(self, editor, camera) -> None:
+        # o passo é interativo: começa na ortográfica e a tecla P alterna na hora
         if camera is not None:
-            camera.perspective = True
+            camera.perspective = False
+        editor.status = "Projeção: aperte P para alternar ortográfica/perspectiva."
 
     def _demo_curves(self, editor, camera) -> None:
         editor.tool = "build"
@@ -500,7 +500,7 @@ def build_demo_project() -> MapProject:
         ("oak_trapdoor[facing=north,half=top,open=false]", (4, 1, 8)),
         ("poppy", (7, 1, 8)), ("cake", (10, 1, 8)),
         ("oak_door[facing=north,half=lower,open=false]", (13, 1, 8)),
-        ("lantern[hanging=false]", (16, 1, 8)),
+        ("stone_brick_wall[up=true,east=true,west=true]", (16, 1, 8)),
     )
     from src.editor.items import ITEMS
     by_block = {item.block: item for item in ITEMS}
@@ -515,15 +515,17 @@ def build_demo_project() -> MapProject:
     for y in range(1, 6):
         project.base.set(17, y, 13, light_stone)
     project.base.set(16, 1, 13, light_stone)
-    # lâmpadas: duas de item e um objeto de biblioteca
+    # exatamente uma lanterna do Minecraft (item) e um bloco luminoso (cubo)
     lamp = by_block["lantern[hanging=false]"]
     lamp_material = project.base.add_material(
         VoxelMaterial((255, 255, 255), lamp.texture, lamp.light, lamp.block))
     project.base.set(5, 1, 13, lamp_material)
-    project.base.set(9, 1, 16, lamp_material)
-    import os
-    lampiao = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                           "assets", "objects", "lampiao.json")
-    if os.path.exists(lampiao):
-        project.add_object(VoxelObject.load(lampiao), (12, 1, 14), 0, "lampiao")
+    glow = project.base.add_material(VoxelMaterial((255, 214, 140), "glowstone", 15))
+    project.base.set(9, 1, 16, glow)
+    # um objeto carimbado, não luminoso, para a translação e a rotação
+    bench = VoxelObject((3, 1, 1), "banco", "object")
+    wood = bench.add_material(VoxelMaterial((150, 110, 60), "oak_planks", 0))
+    for x in range(3):
+        bench.set(x, 0, 0, wood)
+    project.add_object(bench, (12, 1, 14), 0, "banco")
     return project
