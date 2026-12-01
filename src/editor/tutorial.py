@@ -35,6 +35,7 @@ class TutorialStep:
     key: str
     title: str
     topic: str
+    lecture: str
     summary: str
     bullets: tuple[str, ...]
     ours: tuple[str, ...]
@@ -43,53 +44,53 @@ class TutorialStep:
 
 STEPS: tuple[TutorialStep, ...] = (
     TutorialStep(
-        key="pipeline", title="Da geometria à tela", topic="Pipeline gráfico",
-        summary="Um quadro 3D nasce de vértices, passa por transformações e projeção, é rasterizado e só então recebe luz.",
+        key="intro", title="Um editor de mapa em 3D", topic="Criatividade", lecture="01–02",
+        summary="Computação Gráfica é síntese: de dados (vértices, materiais, luz) o computador constrói a imagem; o Isometricon é um mundo de voxels e o editor é a nossa parte.",
         bullets=(
-            "Vértice → triângulo → fragmento: o editor desenha quads (dois triângulos) e o shader pinta cada pixel.",
-            "A ordem aqui é a da aula: modelar (voxels) → transformar (matrizes) → projetar (câmera) → iluminar → rasterizar.",
-            "Tudo o que você monta vira um .json e o /schem exporta para o mundo como construção.",
+            "CG × visão computacional × processamento de imagens: aqui criamos a imagem, não a analisamos.",
+            "O projeto: mundo isométrico em voxels; o editor monta mapas que viram construções no jogo.",
+            "Interface, editor e compatibilidade com o jogo: tudo isso é trabalho nosso.",
         ),
-        ours=("O editor inteiro: HUD, ferramentas, biblioteca e o pipeline do jogo reaproveitado.",),
+        ours=("O editor, a HUD e a ponte com o jogo (mesmo shader, mesmo formato de vértice, /schem).",),
         demo="intro",
     ),
     TutorialStep(
-        key="primitivas", title="Cubo, caixa e plano", topic="Primitivas gráficas",
-        summary="A unidade é o triângulo: o cubo são seis quads (12 triângulos) e os blocos parciais são caixas ou planos.",
+        key="primitivas", title="Primitivas gráficas e rasterização", topic="Primitivas gráficas", lecture="03–05",
+        summary="A GPU só desenha pontos, linhas e triângulos; a tela é uma matriz de pixels, e o triângulo é a primitiva que garante um plano perfeito.",
         bullets=(
-            "Cubo: um voxel = seis faces, cada uma com normal e UV próprios.",
-            "Caixa: laje, escada, cerca, muro, barras e alçapão são uma ou mais caixas por célula.",
-            "Plano: plantas e flores são dois quads em cruz, com alpha.",
+            "Ponto, linha e triângulo: um cubo são 6 quads = 12 triângulos; com quatro pontos a face poderia dobrar, com três nunca.",
+            "Rasterização: a reta/curva vira pixels (Bresenham, aliasing); a imagem final é a grade do framebuffer.",
+            "No editor: cubo, caixas parciais (laje, escada) e planos (plantas), cada face com normal e UV.",
         ),
         ours=("O modelador de formas parciais (Box/Quad) e os 32 itens da aba Itens.",),
         demo="primitives",
     ),
     TutorialStep(
-        key="cores", title="RGB, HSV e UV", topic="Cores e texturas",
-        summary="A cor final é a cor do vértice multiplicada pela textura; a roda HSV é um círculo em coordenadas polares.",
+        key="cores", title="Cores: RGB, HSV e CMYK", topic="Cores", lecture="06–07",
+        summary="RGB é aditivo (o monitor emite luz); CMYK é subtrativo (tinta); HSV/HSL reorganizam o RGB em coordenadas cilíndricas, mais próximas de como o olho percebe.",
         bullets=(
-            "Matiz = ângulo, saturação = raio, valor = barra: a roda é uma parametrização polar.",
-            "Cor por voxel (cor do vértice) e textura por face (coordenadas UV no atlas).",
-            "A textura multiplica a cor do vértice: pintar tinge o desenho sem trocar o padrão.",
+            "Matiz = ângulo (0–360°), saturação = raio, valor = eixo: a roda de cor é essa parametrização.",
+            "Cor por vértice e textura por face; a textura multiplica a cor, como no shader.",
+            "Hexadecimal é só outra notação para o mesmo RGB.",
         ),
-        ours=("A roda HSV, a paleta, os recentes e a cor por voxel.",),
+        ours=("A roda HSV, a paleta, os recentes, o hex e a cor por voxel.",),
         demo="colours",
     ),
     TutorialStep(
-        key="translacao", title="Mover no espaço", topic="Transformações — translação",
-        summary="Translação é uma matriz 4×4 que soma um deslocamento; é o T da cadeia model → view → projeção.",
+        key="translacao", title="Translação", topic="Translação", lecture="09",
+        summary="P' = P + T: somar um vetor desloca o objeto; em coordenadas homogêneas isso vira uma matriz 4×4, igual às outras transformações.",
         bullets=(
-            "As setas somam (dx, dy, dz) à posição do objeto selecionado; PageUp/PageDown mudam o y.",
-            "A câmera translada o alvo (pan); o ângulo isométrico não muda.",
+            "No editor, as setas somam (dx, dy, dz) à posição do objeto; PageUp/PageDown mudam o y.",
+            "A câmera também translada o alvo (pan), sem mudar o ângulo isométrico.",
         ),
         ours=("A translação por setas do objeto selecionado e o arrasto isométrico da câmera.",),
         demo="translate",
     ),
     TutorialStep(
-        key="escala", title="Escala: do pincel à janela", topic="Transformações — escala",
-        summary="Escala multiplica coordenadas; aqui ela aparece no volume de edição, no pincel e na própria interface.",
+        key="escala", title="Escala", topic="Escala", lecture="10",
+        summary="Escala multiplica as coordenadas por Sx, Sy e Sz; se o objeto não está na origem, ela também o desloca — por isso se translada para a origem antes.",
         bullets=(
-            "F6/F7 redimensionam o volume (1 a 64 células por eixo) — uma escala não uniforme do domínio.",
+            "F6/F7 redimensionam o volume (1 a 64 células por eixo): uma escala não uniforme do domínio.",
             "+/− mudam o pincel de 1 célula ao bloco inteiro.",
             "A HUD se ajusta à janela (de 1280×720 a 4K) sem estourar.",
         ),
@@ -97,43 +98,43 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="scale",
     ),
     TutorialStep(
-        key="rotacao", title="Girar: carimbo e tabuleiro", topic="Transformações — rotação",
-        summary="Rotação em Y é outra matriz 4×4; aqui ela anda em passos de 90° para manter o grid alinhado.",
+        key="rotacao", title="Rotação", topic="Rotação", lecture="11–12",
+        summary="A matriz de rotação gira em torno da origem; para girar em torno de um ponto, translada-se para a origem, gira e volta. Em 3D, os ângulos de Euler compõem X, Y e Z.",
         bullets=(
-            "R gira o objeto carimbado antes de colocar.",
-            "Q/E giram o tabuleiro inteiro; a câmera anima até o novo ângulo.",
-            "A luz e a sombra acompanham a cena girada (o sol é fixo em relação ao tabuleiro).",
+            "R gira o carimbo em passos de 90° antes de colocar.",
+            "Q/E giram o tabuleiro; a câmera anima até o novo ângulo.",
+            "A câmera usa yaw/pitch (Euler) para orbitar e inclinar.",
         ),
         ours=("A rotação do carimbo e a animação do tabuleiro.",),
         demo="rotate",
     ),
     TutorialStep(
-        key="projecoes", title="Ortográfica × perspectiva", topic="Projeções",
-        summary="A projeção leva o espaço da câmera para o clip: a ortográfica preserva paralelas, a perspectiva divide por w.",
+        key="projecoes", title="Ortográfica × perspectiva", topic="Projeções", lecture="14, 18",
+        summary="A projeção leva do espaço da câmera ao clip: a ortográfica mantém paralelas; a perspectiva divide por w e converge para o ponto de fuga.",
         bullets=(
-            "Ortográfica (padrão): paralelas continuam paralelas — a isométrica clássica, sem distorção.",
-            "Perspectiva: os raios convergem e o que está longe fica menor (FOV de 18°).",
+            "Ortográfica: a isométrica do jogo, sem distorção.",
+            "Perspectiva: FOV de 18°, com a matriz de perspectiva; PageUp/PageDown inclinam.",
             "Aperte P neste passo: só a matriz de projeção muda, a cena e o modelo continuam os mesmos.",
         ),
         ours=("O interruptor de projeção no editor (tecla P), com a matriz do jogo.",),
         demo="projection",
     ),
     TutorialStep(
-        key="curvas", title="Bézier: a curva que vira voxel", topic="Curvas",
-        summary="A curva quadrática B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2 é amostrada, e cada amostra vira uma célula.",
+        key="curvas", title="Curvas", topic="Curvas", lecture="21",
+        summary="A curva matemática é contínua e a tela é discreta: amostramos pontos e ligamos por segmentos; com muitos parece suave, com poucos fica poligonal.",
         bullets=(
-            "B carimba o arco no cursor com três pontos de controle e 64 amostras.",
-            "A roda de cor (coordenadas polares) e o pulso do cursor (seno) também são curvas.",
+            "B carimba o arco de Bézier quadrática B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2, com 64 amostras.",
+            "A roda de cor (polares) e o pulso do cursor (seno) também são curvas.",
             "Os cantos arredondados da interface são arcos de raio fixo.",
         ),
         ours=("A ferramenta de arco (B): a curva vira geometria no mapa.",),
         demo="curves",
     ),
     TutorialStep(
-        key="superficies", title="Faces, normais e UV", topic="Superfícies",
-        summary="Superfície é o que a luz enxerga: cada face tem normal (sombreamento), UV (textura) e orientação.",
+        key="superficies", title="Superfícies", topic="Superfícies", lecture="22",
+        summary="Superfície paramétrica S(u,v) é uma curva que anda em duas direções; na tela ela é aproximada por uma malha de triângulos, com normal e UV por face.",
         bullets=(
-            "A normal decide o quanto a face recebe de luz; o UV decide que pedaço da textura aparece nela.",
+            "Cada face tem normal (define o sombreamento) e UV (define a textura).",
             "Culling: a face entre dois cubos não é gerada; a plataforma é um quad com grade no fragment shader.",
             "Superfícies parciais (laje, planta) são desenhadas dos dois lados quando precisam.",
         ),
@@ -141,10 +142,10 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="surfaces",
     ),
     TutorialStep(
-        key="iluminacao", title="Ambiente, difusa e pontuais", topic="Iluminação",
-        summary="O modelo é Lambert (meia-lambert): ambiente + N·L; as lâmpadas somam luzes pontuais com atenuação.",
+        key="iluminacao", title="Iluminação", topic="Iluminação", lecture="26",
+        summary="Modelos de iluminação (Lambert/Phong) simulam a interação entre a luz e a superfície: ambiente, difusa (N·L) e especular; a normal de cada face decide o quanto ela recebe.",
         bullets=(
-            "O sol e o ambiente chegam em uniforms; a normal de cada face decide o quanto ela recebe.",
+            "Sol e ambiente chegam em uniforms; a normal de cada face decide o quanto ela recebe.",
             "Material com luz vira uma luz pontual (até 8 por cena), com raio e queda quadrática.",
             "A luz pontual ilumina o chão e as faces vizinhas, como no jogo.",
         ),
@@ -152,19 +153,19 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="lighting",
     ),
     TutorialStep(
-        key="sombra", title="Raios do sol contra a grade", topic="Sombras",
-        summary="Sombra é oclusão: lançamos um raio do ponto até o sol e testamos se algo barra o caminho antes.",
+        key="sombra", title="Sombras", topic="Sombra", lecture="26",
+        summary="Sombra é oclusão: de cada ponto lançamos um raio até a luz; se algo barra o caminho, o ponto está na sombra. Sombras suaves usam vários raios (penumbra).",
         bullets=(
             "O editor monta uma janela 48×32×48 do mapa e usa o mesmo SunShadowRenderer do jogo.",
             "O shader testa a oclusão, aplica penumbra e escurece só o que está na sombra.",
-            "J liga/desliga; a mesma sombra aparece no /schem depois de exportar.",
+            "J liga/desliga; --full-shadows usa as formas dos blocos parciais no macOS.",
         ),
         ours=("As sombras dentro do editor, com o pipeline do mundo.",),
         demo="shadow",
     ),
     TutorialStep(
-        key="brilho", title="Brilho: quando a superfície é a fonte", topic="Emissão",
-        summary="Emissão é luz própria: a cor do vértice passa de 1 e o shader soma esse excesso ao resultado.",
+        key="brilho", title="Brilho", topic="Brilho", lecture="26",
+        summary="Brilho é a reflexão especular (o highlight do modelo de Phong) e a emissão (a superfície que é a própria fonte de luz); o shader soma a emissão ao resultado.",
         bullets=(
             "Glowstone, lâmpada do mar, tocha e lanterna têm nível de luz no material.",
             "A emissão não depende do sol: a face brilha mesmo na sombra.",
@@ -174,8 +175,8 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="glow",
     ),
     TutorialStep(
-        key="particulas", title="Vida, velocidade e desenho", topic="Sistema de partículas",
-        summary="Partículas são muitos elementos simples com estado (posição, velocidade, vida), integrados a cada quadro.",
+        key="particulas", title="Sistema de partículas", topic="Sistema de Partículas", lecture="25",
+        summary="Muitos elementos simples com estado próprio (posição, velocidade, vida), integrados quadro a quadro; o conjunto produz o efeito, como no paper de Reeves (1983).",
         bullets=(
             "Brasas sobem serpenteando e somem encolhendo; a poeira cai e desacelera.",
             "Cada partícula é um cubinho com cor e tamanho; a malha dinâmica é refeita por quadro.",
@@ -185,14 +186,14 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="particles",
     ),
     TutorialStep(
-        key="fim", title="O que fizemos, em uma frase", topic="Fechamento",
-        summary="O editor é a nossa parte do trabalho: modela, transforma, projeta, ilumina e exporta para o jogo.",
+        key="fim", title="O que é nosso, no fim das contas", topic="Conteúdo extra", lecture="—",
+        summary="Interface, editor e compatibilidade: o mapa montado aqui é o mesmo /schem que o mundo carrega.",
         bullets=(
             "Rode com --tutorial; F1 abre de novo e o botão Tutorial do menu entra direto.",
             "O mapa salvo vira construção no mundo: o mesmo conteúdo nos dois modos.",
             "A interface também é nossa: HUD, abas, itens e os cartões deste tutorial.",
         ),
-        ours=("A integração com o jogo: o mapa do editor é o /schem que o mundo carrega.",),
+        ours=("A ponte com o jogo: shader, formato de vértice, atlas, exportação e HiDPI.",),
         demo="end",
     ),
 )
@@ -214,7 +215,7 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, width: float) -> list[str]
     return lines
 
 
-def render_card(step: TutorialStep, index: int, total: int) -> Image.Image:
+def render_card(step: TutorialStep, index: int, total: int, auto_advance: float = 0.0) -> Image.Image:
     """O cartão do passo, no mesmo estilo escuro/dourado da HUD (altura conforme o texto)."""
     width = CARD_WIDTH
     small = ui_font(15)
@@ -243,10 +244,13 @@ def render_card(step: TutorialStep, index: int, total: int) -> Image.Image:
     draw.text((width - 24 - draw.textlength(counter, font=small), 14), counter, font=small,
               fill=(150, 165, 185, 255))
 
-    badge_text = f"TÓPICO · {step.topic.upper()}"
+    badge_text = f"CRITÉRIO · {step.topic.upper()}"
     badge_w = draw.textlength(badge_text, font=label_font) + 22
     draw.rounded_rectangle((22, 44, 22 + badge_w, 70), radius=6, fill=(196, 150, 45, 255))
     draw.text((33, 50), badge_text, font=label_font, fill=(20, 24, 30, 255))
+    if step.lecture and step.lecture != "—":
+        draw.text((22 + badge_w + 12, 50), f"AULA {step.lecture}", font=label_font,
+                  fill=(150, 165, 185, 255))
 
     y = 86
     draw.text((24, y), step.title, font=title_font, fill=(238, 232, 214, 255))
@@ -272,6 +276,8 @@ def render_card(step: TutorialStep, index: int, total: int) -> Image.Image:
         y += 25
 
     hint = "← → ou Espaço: navegar   ·   F1 ou Esc: sair do tutorial"
+    if auto_advance > 0:
+        hint += f"   ·   auto: {auto_advance:.0f} s"
     draw.text((24, height - 28), hint, font=small, fill=(130, 145, 165, 255))
     return image
 
@@ -300,9 +306,11 @@ def _select_item(editor, block: str) -> None:
 class Tutorial:
     """Passo atual, navegação e o que cada passo faz com o editor."""
 
-    def __init__(self, steps: tuple[TutorialStep, ...] = STEPS, start: int = 0) -> None:
+    def __init__(self, steps: tuple[TutorialStep, ...] = STEPS, start: int = 0,
+                 auto_advance: float = 0.0) -> None:
         self.steps = steps
         self.index = min(max(int(start), 0), len(steps) - 1)
+        self.auto_advance = max(0.0, float(auto_advance))
         self.active = True
         self._image: Optional[Image.Image] = None
         self._image_index = -1
@@ -318,7 +326,7 @@ class Tutorial:
 
     def image(self) -> Image.Image:
         if self._image is None or self._image_index != self.index:
-            self._image = render_card(self.step, self.index, self.total)
+            self._image = render_card(self.step, self.index, self.total, self.auto_advance)
             self._image_index = self.index
         return self._image
 
@@ -370,6 +378,12 @@ class Tutorial:
         if not self.active:
             return
         self._elapsed += max(0.0, float(dt))
+        if self.auto_advance > 0 and self._elapsed >= self.auto_advance:
+            if self.index + 1 < self.total:
+                self.next()
+                self.apply(editor, camera)
+                return
+            self.auto_advance = 0.0      # parou no último
         demo = self.step.demo
         if camera is not None and demo == "rotate":
             camera.board_rotation = (camera.board_rotation + 18.0 * dt) % 360.0

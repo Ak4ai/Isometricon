@@ -145,25 +145,29 @@ os atalhos de navegação, o editor continua funcionando no meio da explicação
 | `←` / `PageUp` | passo anterior |
 | `Home` / `End` | primeiro / último |
 | `F1` / `Esc` | sair do tutorial |
+| `--tutorial-auto[=N]` | auto-avanço (45 s por passo; para no último) |
 
-### Os passos e o tópico da aula
+### Os passos e o critério (com a aula)
 
-| # | Tópico | O que o passo mostra |
-|---|---|---|
-| 1 | Pipeline gráfico | vértice → triângulo → fragmento; modelar, transformar, projetar, iluminar |
-| 2 | Primitivas gráficas | cubo (6 quads), caixas parciais (laje, escada, cerca…) e planos (plantas) |
-| 3 | Cores e texturas | rgb, roda HSV em coordenadas polares, cor por vértice e UV |
-| 4 | Transformações — translação | matriz de translação; setas movem o objeto, câmera com pan |
-| 5 | Transformações — escala | escala do volume (F6/F7), do pincel e da HUD |
-| 6 | Transformações — rotação | rotação em Y do carimbo (R) e do tabuleiro (Q/E) |
-| 7 | Projeções | ortográfica × perspectiva (P), FOV e divisão por w |
-| 8 | Curvas | Bézier quadrática amostrada em voxels (B); roda e pulso como curvas |
-| 9 | Superfícies | faces com normal e UV, culling, plataforma e superfícies parciais |
-| 10 | Iluminação | ambiente + difusa (N·L) e luzes pontuais com atenuação |
-| 11 | Sombras | raios do sol contra a janela 48×32×48, penumbra; J liga/desliga |
-| 12 | Emissão | canal > 1 vira brilho somado à iluminação |
-| 13 | Sistema de partículas | estado (posição, velocidade, vida) integrado por quadro |
-| 14 | Fechamento | o que é nosso e como o mapa vira `/schem` no mundo |
+Os quesitos da avaliação continuam sendo a estrutura do tutorial, **sem pesos**;
+cada cartão diz de que aula vem o conceito.
+
+| # | Critério | Aula | O que o passo mostra |
+|---|---|---|---|
+| 1 | Criatividade | 01–02 | o que é CG (síntese), o projeto e a nossa parte |
+| 2 | Primitivas gráficas | 03–05 | ponto/linha/triângulo, rasterização, cubo = 12 triângulos, caixas e planos |
+| 3 | Cores | 06–07 | RGB aditivo × CMYK subtrativo × HSV cilíndrico; roda, paleta, textura |
+| 4 | Translação | 09 | matriz 4×4, setas movem o objeto, pan da câmera |
+| 5 | Escala | 10 | volume, pincel e escala da HUD |
+| 6 | Rotação | 11–12 | matriz de rotação, Euler, carimbo (R) e tabuleiro (Q/E) |
+| 7 | Projeções | 14, 18 | ortográfica × perspectiva, P interativo |
+| 8 | Curvas | 21 | Bézier amostrada em voxels (B) |
+| 9 | Superfícies | 22 | S(u,v), normais, UV, culling, superfícies parciais |
+| 10 | Iluminação | 26 | ambiente + difusa (N·L) + pontuais |
+| 11 | Sombra | 26 | raios do sol, janela 48×32×48, penumbra; J |
+| 12 | Brilho | 26 | especular e emissão (canal > 1) |
+| 13 | Sistema de Partículas | 25 | posição/velocidade/vida integradas por quadro |
+| 14 | Conteúdo extra | — | o que é nosso e a exportação `/schem` |
 
 ### O que cada passo acrescentou ao editor
 
