@@ -30,6 +30,9 @@ from src.editor.material_atlas import MaterialAtlas
 from src.editor.object_mesher import ObjectMeshData, build_mesh_data
 from src.editor.items import ITEMS, label_for
 from src.editor.object_names import EXPORT_OBJECTS, object_library_paths, slugify
+from src.editor.particles import MAX_PARTICLES, ParticleRenderer, ParticleSystem
+from src.editor.shadows import EditorShadows
+from src.editor.tutorial import Tutorial, build_demo_project
 from src.editor.platform import PlatformRenderer
 from src.editor.selection import SelectionBoxRenderer
 from src.editor.voxel_object import MAX_DIM, VoxelMaterial, VoxelObject
@@ -67,6 +70,7 @@ CLICK_COOLDOWN = 0.20
 DRAG_ARM_DELAY = 0.14
 DRAG_DISTANCE = 6.0
 MAX_GRID_SPACING = 8
+ARCH_SEGMENTS = 64          # amostras da curva de Bézier do arco (tecla B)
 TEXTURE_FILTERS = ("Todas", "Luz", "Pedra", "Madeira", "Concreto", "Natureza", "Favoritas")
 TEXTURE_CATEGORY = {
     # luz: o mesmo nome de bloco que `src/world/light_blocks.py` reconhece, então
@@ -112,6 +116,19 @@ class MapEditor:
         library_dir: str | None = None,
     ) -> None:
         self.create_gl = bool(create_gl)
+        self.particles = ParticleSystem()
+        self.particle_renderer = ParticleRenderer() if self.create_gl else None
+        self.particles_enabled = True
+        self._ember_timer = 0.0
+        # sombra do sol: o mesmo SunShadowRenderer do jogo sobre uma janela montada do projeto
+        self.shadows = EditorShadows() if self.create_gl else None
+        self.shadows_enabled = True
+        self._shadows_dirty = True
+        self._shadows_cooldown = 0.0
+        # modo tutorial: cartão sobre o canvas, dicas por critério e demonstração ao vivo
+        self.tutorial: Tutorial | None = None
+        self.tutorial_quad = None
+        self._tutorial_image = None
         self.camera = camera
         self.save_path = os.path.abspath(map_path or saves_path("mapa.json"))
         self.export_dir = EXPORT_OBJECTS
@@ -223,6 +240,20 @@ class MapEditor:
     # ------------------------------------------------------------------
     # Aliases e estado
     # ------------------------------------------------------------------
+    def load_project(self, project: MapProject, message: str = "Projeto carregado.") -> None:
+        """Troca o mapa inteiro (o tutorial usa para abrir a cena de demonstração)."""
+        self.project = project
+        self._sync_aliases()
+        self.selected_index = None
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self._lights_cache = None
+        self._shadows_dirty = True
+        self.cursor = None
+        if self.camera is not None:
+            self.bind_camera(self.camera)   # enquadra o volume novo
+        self._after_change(message)
+
     def _sync_aliases(self) -> None:
         self.map = self.project.base
         self.objects = self.project.objects
@@ -296,6 +327,7 @@ class MapEditor:
         return True
 
     def _after_change(self, message: str) -> None:
+        self._shadows_dirty = True
         if message:
             self.status = message
         self.dirty = True
@@ -350,14 +382,62 @@ class MapEditor:
         self._cursor_preview_dirty = False
 
     def update(self, dt: float = 0.0) -> None:
-        del dt
         if self._mesh_dirty:
             self._rebuild_meshes()
         if self._preview_dirty:
             self._rebuild_preview()
         if self._cursor_preview_dirty:
             self._rebuild_cursor_preview()
+        self._update_particles(float(dt))
+        if self.tutorial is not None and self.tutorial.active:
+            self.tutorial.update(float(dt), self, self.camera)
         self._update_hud()
+
+    def _refresh_shadows(self, shader, model) -> None:
+        """Refaz a janela de sombra quando o projeto muda (com folga entre reconstruções)."""
+        if self.shadows is None:
+            return
+        if not self.shadows_enabled:
+            EditorShadows.disable(shader)
+            return
+        self._shadows_cooldown = max(0.0, self._shadows_cooldown - 0.016)
+        if self._shadows_dirty and self._shadows_cooldown <= 0.0:
+            self.shadows.update(self.project, shader)
+            self._shadows_dirty = False
+            self._shadows_cooldown = 0.2
+        self.shadows.apply(shader, model)
+
+    def toggle_shadows(self) -> bool:
+        self.shadows_enabled = not self.shadows_enabled
+        self._shadows_dirty = True
+        self.status = "Sombra do sol: " + ("ligada." if self.shadows_enabled else "desligada.")
+        self._update_hud()
+        return self.shadows_enabled
+
+    def _update_particles(self, dt: float) -> None:
+        """Atualiza e solta brasas das lâmpadas (a luz pontual é o emissor)."""
+        if not self.particles_enabled:
+            return
+        self.particles.update(dt)
+        if dt <= 0.0 or not self._lights_cache:
+            return
+        self._ember_timer -= dt
+        if self._ember_timer > 0.0:
+            return
+        self._ember_timer = 0.075
+        if len(self.particles.particles) >= MAX_PARTICLES:
+            return
+        import random
+        light = random.choice(list(self._lights_cache))
+        self.particles.ember(light.position, light.color, 1)
+
+    def emit_dust(self, cell: tuple[int, int, int], colour: tuple[int, int, int] | None = None) -> None:
+        """Poeira de um voxel que acabou de entrar ou sair (chamada pela construção)."""
+        if not self.particles_enabled:
+            return
+        base = colour or self.colour
+        self.particles.dust((cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5),
+                            (base[0] / 255.0, base[1] / 255.0, base[2] / 255.0), 8)
 
     # ------------------------------------------------------------------
     # Picking
@@ -454,6 +534,7 @@ class MapEditor:
         material = self.map.add_material(self.current_material())
         for cell in cells:
             self.map.set(*cell, material)
+        self.emit_dust(cells[0])
         self._after_change(f"{len(cells)} voxel(is) criado(s).")
         return True
 
@@ -466,7 +547,42 @@ class MapEditor:
         self._push_undo()
         for cell in cells:
             self.map.clear(*cell)
+        self.emit_dust(cells[0])
         self._after_change(f"{len(cells)} voxel(is) removido(s).")
+        return True
+
+    def stamp_curve(self) -> bool:
+        """Carimba um arco de voxels a partir de uma curva de Bézier quadrática.
+
+        Os três pontos de controle ficam na base: extremos a ``raio`` do cursor e
+        o de cima duas vezes mais alto. É a demonstração de curva do editor (as
+        amostras viram voxels); ``B`` repete no cursor atual.
+        """
+        if self.cursor is None:
+            self.status = "Nenhuma célula sob o cursor."
+            return False
+        x0, y0, z0 = self.cursor
+        radius = max(2, min(6, self.brush_size * 2))
+        controls = ((x0 - radius, y0), (x0, y0 + radius * 2), (x0 + radius, y0))
+        cells: list[tuple[int, int, int]] = []
+        for step in range(ARCH_SEGMENTS + 1):
+            t = step / ARCH_SEGMENTS
+            px = ((1 - t) ** 2 * controls[0][0] + 2 * (1 - t) * t * controls[1][0]
+                  + t * t * controls[2][0])
+            py = ((1 - t) ** 2 * controls[0][1] + 2 * (1 - t) * t * controls[1][1]
+                  + t * t * controls[2][1])
+            cell = (int(round(px)), int(round(py)), z0)
+            if self.map.in_bounds(*cell) and not self.project.occupied(*cell):
+                cells.append(cell)
+        cells = list(dict.fromkeys(cells))
+        if not cells:
+            self.status = "O arco não cabe aqui."
+            return False
+        self._push_undo()
+        material = self.map.add_material(self.current_material())
+        for cell in cells:
+            self.map.set(*cell, material)
+        self._after_change(f"Arco de Bézier: {len(cells)} voxels.")
         return True
 
     def apply_current_tool(self, tool_override: str | None = None) -> bool:
@@ -913,6 +1029,29 @@ class MapEditor:
         if wheel is not None:
             self._wheel_click(*wheel)
 
+    def start_tutorial(self, index: int = 0, force_demo: bool = False) -> None:
+        """Abre a visita guiada; carrega a cena de demonstração se o mapa estiver vazio."""
+        if self.tutorial_quad is None and self.create_gl:
+            from src.rendering.hud_quad import HudQuad
+            self.tutorial_quad = HudQuad()
+        if force_demo or self.project.voxel_count <= 16:
+            self.load_project(build_demo_project(), "Cena do tutorial montada.")
+        self.tutorial = Tutorial(start=index)
+        self.tutorial.apply(self, self.camera)
+        self.status = "Tutorial: ← → navegam, F1/Esc saem."
+        self._update_hud()
+
+    def stop_tutorial(self) -> None:
+        self.tutorial = None
+        self.status = "Tutorial encerrado."
+        self._update_hud()
+
+    def toggle_tutorial(self) -> None:
+        if self.tutorial is not None and self.tutorial.active:
+            self.stop_tutorial()
+        else:
+            self.start_tutorial()
+
     def _hud_action(self, action: str | None) -> None:
         if action is None:
             return
@@ -938,6 +1077,8 @@ class MapEditor:
             self.status = f"Grade: {'ligada' if self.show_grid else 'desligada'}."
         elif action == "base":
             self.fill_base()
+        elif action == "tutorial":
+            self.toggle_tutorial()
         elif action == "menu":
             if self.exit_pending:
                 if self.save_map() is not None:
@@ -1020,6 +1161,14 @@ class MapEditor:
             return False
         control = bool(mods & (glfw.MOD_CONTROL | getattr(glfw, "MOD_SUPER", 0)))
         shift = bool(mods & glfw.MOD_SHIFT)
+        if key == glfw.KEY_F1 and not control:
+            self.toggle_tutorial()
+            return True
+        if self.tutorial is not None and self.tutorial.active:
+            if self.tutorial.key(key, action):
+                if not self.tutorial.active:
+                    self.stop_tutorial()
+                return True
         if self.export_dialog is not None and self.export_dialog.is_open:
             dialog_action = self.export_dialog.handle_key(key, mods)
             if dialog_action == "export":
@@ -1196,6 +1345,19 @@ class MapEditor:
             self.texture_filter = "Todas"
             step = -1 if shift else 1
             return self.select_texture((self.texture_index + step) % len(self.atlas.tile_names))
+        if key == glfw.KEY_P and not control:
+            if self.camera is None:
+                self.status = "Sem câmera para trocar a projeção."
+                return True
+            self.camera.perspective = not self.camera.perspective
+            self.status = "Projeção: " + ("perspectiva." if self.camera.perspective else "ortográfica.")
+            self._update_hud()
+            return True
+        if key == glfw.KEY_B and not control:
+            return self.stamp_curve()
+        if key == glfw.KEY_J and not control:
+            self.toggle_shadows()
+            return True
         if key == glfw.KEY_K and not control:
             tabs = [tab for tab, _ in TABS]
             step = -1 if shift else 1
@@ -1538,6 +1700,9 @@ class MapEditor:
         shader.set_bool("u_Skinned", False)
         shader.set_bool("u_UndergroundMode", False)
         shader.set_bool("u_WaterMode", False)
+        # o estilo do mundo (meia-lambert + sombra do sol + oclusão de contato):
+        # é o que faz o editor mostrar o mesmo resultado que o /schem verá.
+        shader.set_bool("u_WorldStyle", True)
         shader.set_int("u_CutawayPass", 0)
         shader.set_float("u_Vitiligo", 0.0)
         shader.set_int("u_Underwear", 0)
@@ -1548,6 +1713,7 @@ class MapEditor:
         if self._lights_cache is None:
             self._lights_cache = collect_lights(self.project)
         apply_lights(shader, self._lights_cache, model)
+        self._refresh_shadows(shader, model)
 
     def _draw_alpha_mesh(self, shader, projection, view, model, mesh, origin, alpha: float) -> None:
         if mesh is None:
@@ -1586,6 +1752,11 @@ class MapEditor:
                 shader.set_mat4("u_Model", model @ mat4_translate(*placed.position))
                 mesh.draw()
 
+        if self.particle_renderer is not None and self.particles.particles:
+            shader.set_mat4("u_Model", model)
+            self.particle_renderer.upload(self.particles, self.atlas.uv_for("white_concrete"))
+            self.particle_renderer.draw()
+
         active_tool = self._mouse_button_tool()
         if active_tool == "stamp" and self.preview_mesh is not None and self.cursor is not None:
             self._draw_alpha_mesh(shader, projection, view, model, self.preview_mesh, self.cursor, 0.42)
@@ -1613,6 +1784,21 @@ class MapEditor:
             self.hud.render(window_width, window_height)
         if self.export_dialog is not None and self.export_dialog.is_open:
             self.export_dialog.render(window_width, window_height)
+        self._render_tutorial(window_width, window_height)
+
+    def _render_tutorial(self, window_width: int, window_height: int) -> None:
+        if self.tutorial is None or not self.tutorial.active or self.tutorial_quad is None:
+            return
+        image = self.tutorial.image()
+        canvas = self.hud.canvas_rect(window_width, window_height) if self.hud is not None else (0, 0, window_width, window_height)
+        card_w = min(760.0, max(320.0, canvas[2] - 48.0))
+        card_h = card_w * (image.height / image.width)
+        x = canvas[0] + 24.0
+        y = max(12.0, canvas[3] - card_h - 24.0)
+        if self._tutorial_image is not image:
+            self.tutorial_quad.set_image(image)
+            self._tutorial_image = image
+        self.tutorial_quad.draw(x, y, window_width, window_height, size=(card_w, card_h))
 
     def render(self, shader, projection: np.ndarray, view: np.ndarray, model: np.ndarray,
                time: float, window_width: int, window_height: int) -> None:
@@ -1620,6 +1806,15 @@ class MapEditor:
         self.render_hud(window_width, window_height)
 
     def delete(self) -> None:
+        if self.particle_renderer is not None:
+            self.particle_renderer.delete()
+            self.particle_renderer = None
+        if self.shadows is not None:
+            self.shadows.delete()
+            self.shadows = None
+        if self.tutorial_quad is not None:
+            self.tutorial_quad.delete()
+            self.tutorial_quad = None
         for mesh in [self.mesh, self.preview_mesh, self.cursor_preview_mesh] + [item[1] for item in self.object_meshes]:
             if mesh is not None:
                 mesh.delete()

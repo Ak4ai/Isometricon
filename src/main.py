@@ -242,6 +242,16 @@ def run_editor_session(window, shader, map_path: str | None = None,
     camera.board_rotation = 0
     camera.current_rotation = 0.0
     editor = MapEditor(camera=camera, map_path=map_path, create_gl=True)
+    # --tutorial[=N]: abre a visita guiada sobre a cena de demonstração
+    tutorial_arg = next((a for a in sys.argv[1:] if a == "--tutorial" or a.startswith("--tutorial=")), None)
+    if tutorial_arg is not None:
+        tutorial_step = 0
+        if "=" in tutorial_arg:
+            try:
+                tutorial_step = max(0, int(tutorial_arg.split("=", 1)[1]) - 1)
+            except ValueError:
+                tutorial_step = 0
+        editor.start_tutorial(tutorial_step, force_demo=True)
     pan = {"active": False, "last": None}
     frame_index = 0
     # Automação de conferência: o mesmo roteiro de --mouse/--keys usado no
@@ -335,6 +345,9 @@ def run_editor_session(window, shader, map_path: str | None = None,
             viewport_h = max(1, int(round(canvas_h * sy)))
             viewport_y = fb_h - viewport_y_top - viewport_h
             projection = camera.get_projection_matrix(viewport_w, viewport_h)
+            if editor.tutorial is not None and editor.tutorial.active:
+                # o cartão ocupa a faixa de baixo: sobe a cena para o miolo da tela
+                projection = mat4_translate(0.0, 0.30, 0.0) @ projection
             view = camera.get_view_matrix()
             model = camera.get_animated_model_matrix()
             # Fundo externo + canvas; o painel lateral é desenhado depois.
@@ -451,7 +464,8 @@ def main() -> None:
         from src.rendering.diagnostics import log_context
         log_context()
     argv = sys.argv[1:]
-    explicit_editor = "--map-editor" in argv or "--editor-mapa" in argv
+    explicit_editor = ("--map-editor" in argv or "--editor-mapa" in argv
+                       or "--tutorial" in argv or any(a.startswith("--tutorial=") for a in argv))
     # --apresentacao: os slides da disciplina por cima do terreno ao vivo (ver src/interactive/presentation.py)
     presentation_requested = "--apresentacao" in argv
     terrain_requested = "--terrain" in argv or presentation_requested

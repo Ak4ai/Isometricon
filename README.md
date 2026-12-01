@@ -256,6 +256,14 @@ canvas próprio, com moldura, e as ferramentas/cores/texturas ocupam uma barra
 lateral sólida à direita. O canvas encolhe junto com a janela; os cliques do
 mundo são convertidos para o viewport do canvas e não para a janela inteira.
 
+**Modo tutorial:** `python src/main.py --tutorial` (ou `--tutorial=N`) abre a
+visita guiada pelo editor — um cartão por critério (primitivas, cores,
+translação, escala, rotação, projeções, curvas, superfícies, iluminação, sombra,
+brilho e partículas), com o editor se arrumando sozinho para demonstrar cada
+feature. `F1` abre a qualquer momento e o botão **Tutorial** da HUD faz o mesmo;
+`←/→` navegam, `F1`/`Esc` saem. O detalhe dos passos e da tabela de avaliação
+está em [docs/EDITOR.md](docs/EDITOR.md#-modo-tutorial-visita-guiada).
+
 Controles do editor: `Tab` troca a ferramenta (construir/apagar/pintar/carimbar/selecionar),
 as abas **Cores**/**Texturas** (ou `K`) trocam o painel; a roda HSV, a paleta e as
 cores recentes selecionam a cor; a grade de miniaturas seleciona a textura;

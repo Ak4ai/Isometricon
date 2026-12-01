@@ -103,6 +103,10 @@ e a moldura/área de desenho acompanham a resolução.
 | Biblioteca: escolher / carimbar | `↑`/`↓` / `Enter` |
 | Biblioteca: duplicar / excluir arquivo | `D` / `Delete` (duas vezes) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Y` |
+| Alternar projeção ortográfica/perspectiva | `P` (PageUp/PageDown inclinam na perspectiva) |
+| Carimbar arco (curva de Bézier) | `B` (no cursor; raio segue o pincel) |
+| Ligar/desligar sombra do sol | `J` |
+| Abrir/fechar o modo tutorial | `F1` ou botão **Tutorial** |
 | Rotacionar câmera | `Q` / `E` |
 | Zoom | Scroll |
 | Pan | Botão do meio ou `Shift` + arrastar |
@@ -112,6 +116,70 @@ Com **Construir** selecionado, o botão direito constrói na célula vizinha à 
 apontada; o botão esquerdo apaga o voxel apontado. Para construir em altura,
 aponte o botão direito para o topo ou para a lateral de um voxel. As ferramentas
 Pintar, Carimbar e Selecionar continuam usando o botão esquerdo.
+
+## 🎓 Modo tutorial (visita guiada)
+
+Espelha o **modo apresentação** do jogo, mas dentro do editor: cada passo mostra
+um cartão com o critério (e o peso), o que a feature faz e, em destaque, o que é
+**nosso incremento**. O editor se arruma sozinho para o passo — escolhe a
+ferramenta, a cor, o item, a aba, a rotação, a projeção, liga a sombra e solta as
+partículas — e a cena de demonstração (`build_demo_project`) já tem piso, itens
+parciais, torre, lâmpadas e um objeto carimbado.
+
+```bash
+python src/main.py --tutorial        # começa no primeiro passo, na cena de demonstração
+python src/main.py --tutorial=7      # começa no passo 7 (projeções)
+```
+
+Também abre pelo botão **Tutorial** da HUD ou por `F1`; `F1`/`Esc` fecham. Fora
+os atalhos de navegação, o editor continua funcionando no meio da explicação
+(dá para construir, pintar e girar durante a visita).
+
+| Tecla | Ação |
+|---|---|
+| `→` / `PageDown` / `Espaço` | próximo passo |
+| `←` / `PageUp` | passo anterior |
+| `Home` / `End` | primeiro / último |
+| `F1` / `Esc` | sair do tutorial |
+
+### Os passos e a tabela de avaliação
+
+| # | Passo | Critério | Peso |
+|---|---|---|---|
+| 1 | O editor é nosso (abertura) | Criatividade | 4,5 |
+| 2 | Primitivas gráficas | Primitivas gráficas | 2,5 |
+| 3 | Cores | Cores | 2,5 |
+| 4 | Translação | Translação | 2,5 |
+| 5 | Escala | Escala | 2,5 |
+| 6 | Rotação | Rotação | 2,5 |
+| 7 | Projeções | Projeções | 2,5 |
+| 8 | Curvas | Curvas | 2,5 |
+| 9 | Superfícies | Superfícies | 3,0 |
+| 10 | Iluminação | Iluminação | 3,0 |
+| 11 | Sombra | Sombra | 3,0 |
+| 12 | Brilho | Brilho | 3,0 |
+| 13 | Sistema de partículas | Sistema de partículas | 3,0 |
+| 14 | O que é nosso, no fim | Conteúdo extra | 3,0 |
+
+Os critérios objetivos somam **32,5** e os dois subjetivos fecham **40,0**
+(o teste `tests/test_editor_tutorial.py` confere a conta).
+
+### O que cada passo acrescentou ao editor
+
+| Critério | Como aparece no editor |
+|---|---|
+| Primitivas | cubo (seis quads), caixas parciais (Box por célula) e planos em cruz (plantas), além das linhas da grade/seleção |
+| Cores | roda HSV em coordenadas polares, paleta, recentes, hex, cor por voxel |
+| Translação | setas movem o objeto selecionado; pan e zoom da câmera |
+| Escala | volume 1..64 por eixo (`F6`/`F7`), pincel 1..8, HUD que se adapta à janela |
+| Rotação | `R` gira o carimbo; `Q`/`E` giram o tabuleiro com animação |
+| Projeções | `P` alterna ortográfica ↔ perspectiva (matriz de projeção) |
+| Curvas | `B` carimba um arco de Bézier (64 amostras viram voxels); roda e pulso da UI são curvas |
+| Superfícies | plataforma em um quad, faces com culling, superfícies parciais dos itens |
+| Iluminação | sol + ambiente nos uniforms, luzes pontuais por material (até 8) |
+| Sombra | `SunShadowRenderer` do jogo sobre uma janela 48×32×48 montada do mapa |
+| Brilho | materiais luminosos somam emissão (canal > 1) |
+| Partículas | brasas das lâmpadas e poeira ao construir/apagar, em cubinhos com vida |
 
 ## 🔁 Fluxo de trabalho
 
@@ -322,6 +390,9 @@ O editor reaproveita o modelador do mundo, mas com três cuidados de textura:
 | `src/editor/selection.py` | caixa delimitadora do objeto selecionado |
 | `src/editor/map_editor.py` | ferramentas, picking, histórico, arquivos, render |
 | `src/editor/editor_hud.py` | painel 2D (PIL + `HudQuad`) |
+| `src/editor/particles.py` | partículas (brasa/poeira) em malha dinâmica |
+| `src/editor/shadows.py` | janela de sombra montada do mapa para o `SunShadowRenderer` |
+| `src/editor/tutorial.py` | passos, cartões e demonstração do modo tutorial |
 | `assets/shaders/platform.vert/.frag` | superfície, grade, borda e célula do cursor |
 
 O objeto é renderizado com o mesmo `world_textured` do terreno, então herda
@@ -335,7 +406,9 @@ tabuleiro gira com `Q/E`.
 ```bash
 pytest -q tests/test_editor_voxel_object.py tests/test_editor_mesher.py \
          tests/test_editor_map_editor.py tests/test_editor_map_project.py \
-         tests/test_editor_map_world.py tests/test_construction_panel.py
+         tests/test_editor_map_world.py tests/test_construction_panel.py \
+         tests/test_editor_tutorial.py tests/test_editor_items.py \
+         tests/test_editor_lighting.py tests/test_light_space.py
 ```
 
 Cobrem: paleta e materiais, get/set, redimensionamento, rotação, colagem,
