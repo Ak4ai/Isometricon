@@ -403,7 +403,7 @@ class GameMenus:
         left, right = (400, 920) if small else (36, 1284)
         top, bottom = 24, 828
         if self.page == 'welcome':
-            left, right, top, bottom = 748, 1272, 126, 782
+            left, right, top, bottom = 748, 1272, 64, 828
         if self.page == 'pause':
             left, right = 36, 556
         image = menu_base(self.page=='pause',(left,top,right,bottom)).copy()
@@ -480,7 +480,14 @@ class GameMenus:
             text((bx+inset,by+10),title,label_size,color)
             if subtitle:
                 subtitle_color = '#D8E2CC' if self.page=='welcome' and action=='worlds' else MUTED
-                text((bx+inset,by+44 if self.page=='welcome' else by+40),subtitle,14 if self.page=='welcome' else 12,subtitle_color)
+                subtitle_size = 14 if self.page == 'welcome' else 12
+                # Subtítulos seguem o mesmo limite horizontal dos rótulos, inclusive em 125%.
+                subtitle_font = font(round((subtitle_size + 2) * text_factor))
+                if draw.textlength(subtitle, font=subtitle_font) > available:
+                    while subtitle and draw.textlength(subtitle + '…', font=subtitle_font) > available:
+                        subtitle = subtitle[:-1]
+                    subtitle += '…'
+                text((bx+inset,by+44 if self.page=='welcome' else by+40),subtitle,subtitle_size,subtitle_color)
             self.hits.append((rect, action))
             self._control_bounds[action]=(max(0,int(bx)-3),max(0,int(y)-5),
                                           min(1320,int(ex)+3),min(876,int(y+height)+9))
@@ -532,26 +539,26 @@ class GameMenus:
             text((96,426),'blocos, mapas e novas aventuras.',18,'#D4DDCA')
             draw.line((96,495,340,495),fill='#A98C50')
             draw.polygon(((350,490),(355,495),(350,500),(345,495)),fill='#E7B65E')
-            text((x,166),'SEU PRÓXIMO CAPÍTULO',13,'#7E673A')
-            text((x,200),'A aventura espera.',30,INK,True)
+            text((x,96),'SEU PRÓXIMO CAPÍTULO',13,'#7E673A')
+            text((x,130),'A aventura espera.',30,INK,True)
             # mesma folga (16 px) entre todos os botões da coluna; a linha separa
             # as ações do editor das preferências sem quebrar o ritmo
-            y = 262
+            y = 196
             button(y,'Nova aventura','create','Toda história começa com uma semente',True)
             y += 82 + 16
             button(y,'Continuar aventura','worlds','O mundo aguarda seu retorno')
             y += 82 + 16
-            button(y,'Editor de mapa','editor')
-            y += 50 + 16
-            button(y,'Tutorial do editor','editor_tutorial')
-            y += 50 + 16
+            button(y,'Editor de mapa','editor','Crie seu mundo ideal')
+            y += 82 + 16
+            button(y,'O Editor de Mapa e a UI','editor_tutorial','Entenda sobre a interface e o editor de mapas')
+            y += 82 + 16
             draw.line((x,y,end,y),fill=LINE)
             y += 12
             button(y,'Configurações','settings')
             y += 50 + 16
             button(y,'Sobre','credits',bx=x,ex=x+207)
             button(y,'Sair','exit',bx=x+225,ex=end)
-            text((x,736),'Explore. Crie. Volte para contar.',14,MUTED)
+            text((x,766),'Explore. Crie. Volte para contar.',14,MUTED)
             text((96,742),'Versão '+self.version,14,'#D3D9C6')
         else:
             text((x,83),title,34 if small else 42,heading=True)
@@ -563,10 +570,10 @@ class GameMenus:
             button(372, 'Salvar e voltar ao menu', 'save_exit')
             button(438, 'Construções', 'constructions')
             if self.world:
-                text((x, 485), self.world['name'], 24, heading=True)
-                text((x, 535), 'Seed: ' + str(self.world['seed']), 15, MUTED)
-                text((x, 570), f"Tempo jogado: {int(self.world['played'] // 60)} min", 15, MUTED)
-                text((x, 605), 'Último save: ' + self.world.get('saved_at', '—'), 13, MUTED)
+                text((x, 510), self.world['name'], 24, heading=True)
+                text((x, 555), 'Seed: ' + str(self.world['seed']), 15, MUTED)
+                text((x, 590), f"Tempo jogado: {int(self.world['played'] // 60)} min", 15, MUTED)
+                text((x, 625), 'Último save: ' + self.world.get('saved_at', '—'), 13, MUTED)
             text((x, 735), 'ESC · Voltar ao jogo', 13, MUTED)
         elif self.page == 'create':
             column = 600                  # a coluna das opções; à direita, a prévia

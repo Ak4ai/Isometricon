@@ -199,6 +199,65 @@ STEPS: tuple[TutorialStep, ...] = (
 )
 
 
+# A sequência preparada pelo grupo permanece intacta; a UI vem depois do editor.
+EDITOR_STEPS = STEPS
+UI_STEPS = (
+    TutorialStep("ui_inicio", "Interface do Isometricon", "Interface gráfica", "—",
+                 "Do protótipo no Figma às telas reais do jogo.",
+                 ("Pergaminho, molduras, ícones e paisagem voxel compõem a identidade visual.",
+                  "Hover, foco e pressão mostram qual botão receberá a ação."),
+                 ("Menus em Python, Pillow e OpenGL, integrados à janela do jogo.",), "ui:welcome"),
+    TutorialStep("ui_mundos", "Biblioteca de mundos", "Navegação e dados", "—",
+                 "Cada mundo tem nome, seed e arquivo próprio. A biblioteca organiza as partidas.",
+                 ("Carregar uma partida ou excluir com confirmação.",
+                  "Miniaturas mostram o mundo; arquivos inválidos são ignorados."),
+                 ("Biblioteca e gravação JSON atômica.",), "ui:worlds"),
+    TutorialStep("ui_criacao", "Criação de mundo", "Formulários", "—",
+                 "Nome e seed definem a nova aventura, com opções de terreno e uma prévia visual.",
+                 ("Seed pode ser numérica ou textual; vazia gera um novo valor.",
+                  "O texto de orientação não faz parte do valor."),
+                 ("Campos, opções de geração e feedback de validação.",), "ui:create"),
+    TutorialStep("ui_controles", "Configurações", "Controles e preferências", "—",
+                 "As opções são editadas em um rascunho; Aplicar grava e sair permite descartar.",
+                 ("Remapeamento de teclas rejeita conflitos.",
+                  "Abas organizam câmera, gráficos, controles e acessibilidade."),
+                 ("Cadastro de ações extensível, navegação e persistência. Aqui só gravamos dados temporários.",), "ui:settings"),
+    TutorialStep("ui_pausa", "Pausa e retorno", "Estado da interface", "—",
+                 "A pausa coloca os menus sobre uma captura da cena e suspende a simulação.",
+                 ("Voltar ao jogo, configurações e salvar antes de sair.",
+                  "O teclado e o mouse pertencem à tela ativa, evitando ações acidentais no mundo."),
+                 ("Integração dos menus com o laço principal do jogo.",), "ui:pause"),
+    TutorialStep("ui_render", "Como a UI chega à tela", "Renderização 2D", "03–05",
+                 "Eventos do GLFW atualizam o estado; Pillow desenha a imagem e OpenGL a exibe sobre a cena.",
+                 ("Textos e botões viram uma imagem RGBA, com transparência.",
+                  "HudQuad desenha a textura em dois triângulos com projeção ortográfica."),
+                 ("Camada 2D compartilhada com os painéis do editor.",), "ui:welcome"),
+    TutorialStep("ui_ferramentas_cpu", "Da entrada à imagem", "Ferramentas da UI: CPU", "—",
+                 "Na CPU, a entrada do usuário se transforma em uma imagem da interface.",
+                 ("Python controla telas, valores dos campos e ações dos botões.",
+                  "GLFW cria a janela e entrega eventos do teclado e mouse.",
+                  "Pillow rasteriza fontes, ícones e painéis em pixels RGBA."),
+                 ("Texto e formas são desenhados antes de serem enviados à GPU.",), "ui:welcome"),
+    TutorialStep("ui_ferramentas_gpu", "Da imagem à tela", "Ferramentas da UI: GPU", "—",
+                 "A imagem gerada na CPU é apresentada sobre a cena pela GPU.",
+                 ("NumPy organiza os pixels em arrays para a transferência ao OpenGL.",
+                  "OpenGL recebe a textura e desenha o quad da interface.",
+                  "GLSL executa shaders que posicionam o quad e aplicam cor e transparência."),
+                 ("JSON guarda preferências e mundos; não participa do desenho da interface.",), "ui:welcome"),
+    TutorialStep("ui_desempenho", "Resposta da interface", "Otimização da UI", "—",
+                 "Interagir deve atualizar o necessário sem reconstruir toda a apresentação visual.",
+                 ("Cache reutiliza textos, fundos, sombras e miniaturas.",
+                  "Hover atualiza regiões da textura; transições usam escala e transparência na GPU."),
+                 ("Menos rasterização e transferências à GPU durante a navegação.",), "ui:welcome"),
+    TutorialStep("ui_fim", "Interface e editor: conclusão", "Trabalho da equipe", "—",
+                 "Os menus organizam a navegação; o editor permite criar o conteúdo usado na partida.",
+                 ("Interface, editor voxel e compatibilidade completam o fluxo de criação.",
+                  "As telas demonstradas são as do jogo, não capturas estáticas."),
+                 ("Jader Oliveira Silva, Rafael Adolfo Silva Ferreira e Samuel Silva Gomes. Obrigado!",), "ui:credits"),
+)
+STEPS = EDITOR_STEPS + UI_STEPS
+
+
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font, width: float) -> list[str]:
     words = text.split()
     lines: list[str] = []

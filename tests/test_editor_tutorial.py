@@ -11,7 +11,7 @@ from src.editor.map_editor import MapEditor
 from src.editor.map_project import MapProject
 from src.editor.particles import MAX_PARTICLES, ParticleSystem
 from src.editor.shadows import project_solid, window_cells, window_origin
-from src.editor.tutorial import STEPS, Tutorial, TutorialStep, build_demo_project, render_card
+from src.editor.tutorial import STEPS, EDITOR_STEPS, UI_STEPS, Tutorial, TutorialStep, build_demo_project, render_card
 from src.editor.voxel_object import VoxelMaterial, VoxelObject
 from src.math import vec3
 
@@ -24,9 +24,9 @@ CRITERIA = (
 
 def test_tutorial_covers_every_criterion():
     """A tabela de quesitos continua sendo a espinha do tutorial (sem pesos)."""
-    topics = [step.topic for step in STEPS]
+    topics = [step.topic for step in EDITOR_STEPS]
     assert tuple(topics) == CRITERIA
-    for step in STEPS[:-1]:
+    for step in EDITOR_STEPS[:-1]:
         assert step.lecture and step.lecture != "—", step.key   # cada card aponta a aula
 
 

@@ -21,8 +21,8 @@ para enriquecer o texto de cada cartão, não para trocar os critérios.
 
 - Abre com `python src/main.py --tutorial` (ou pelo botão **Tutorial do
   editor** no menu); `←/→/Espaço` navegam, `F1`/`Esc` saem.
-- **14 passos**, 45 s cada (≈ 10,5 min de demo + abertura/fechamento falados
-  ≈ 15 min).
+- **24 passos**: as 14 etapas originais do editor, seguidas de 10 etapas da UI.
+  O auto-avanço continua opcional; reserve tempo adicional para o novo capítulo.
 - **Auto-avanço opcional** para o palco: `--tutorial-auto` (45 s por passo) ou
   `--tutorial-auto=30`. As setas continuam funcionando e o último cartão para.
 - Cada cartão traz **CRITÉRIO · …**, **AULA …**, o conceito, 2–3 bullets e
@@ -62,7 +62,40 @@ para enriquecer o texto de cada cartão, não para trocar os critérios.
 - [x] Texto dos cartões enriquecido com a matéria (definições das aulas 01–26).
 - [x] `--tutorial-auto[=N]` para o palco (para no último cartão).
 - [x] Cena do tutorial com uma lanterna e um bloco luminoso.
-- [ ] Ensaiar o tempo: 14 × 45 s + abertura/fechamento.
+- [ ] Ensaiar o tempo: 14 etapas do editor + 10 da UI; ajustar --tutorial-auto conforme o tempo disponível.
 - [ ] Decidir a sombra da apresentação: padrão compat (cubo) ou
       `--full-shadows` (formas dos blocos, testado no macOS).
 - [ ] Reserva: mapa salvo em `saves/mapa.json` caso o tutorial não abra.
+
+
+## Capítulo da UI (depois do editor)
+
+As 14 etapas acima permanecem na mesma ordem, incluindo o fechamento do editor.
+A partir da etapa 15, os menus reais do jogo são mostrados com cartões laterais no mesmo estilo escuro/dourado.
+O cartão fica fora do viewport dos menus. A janela lógica e o framebuffer são tratados separadamente para HiDPI.
+
+| # | Tema | Tela demonstrada |
+|---|---|---|
+| 15 | Interface, protótipo Figma e identidade visual | Menu inicial |
+| 16 | Biblioteca, saves e exclusão com confirmação | Mundos |
+| 17 | Nome, seed, prévia e opções de terreno | Criação |
+| 18 | Rascunho, aplicação e remapeamento | Configurações |
+| 19 | Captura da cena e suspensão da simulação | Pausa |
+| 20 | GLFW → estado Python → imagem RGBA Pillow → quad OpenGL | Menu inicial |
+| 21 | Papel de Python, GLFW e Pillow na geração da imagem | Menu inicial |
+| 22 | Papel de NumPy, OpenGL, GLSL e JSON | Menu inicial |
+| 23 | Cache, atualização parcial e transições na GPU | Menu inicial |
+| 24 | Conclusão: navegação, autoria e integração | Sobre |
+
+Abra diretamente com `python src/main.py --tutorial=15`. `--tutorial` continua iniciando no editor.
+Neste capítulo, **Page Up/Down** navegam; as setas e Espaço pertencem aos menus e aos campos.
+Home/End vão ao primeiro/último cartão; F1/Esc encerram o tutorial e retornam ao editor.
+Quando há um campo ou captura de tecla em edição, Esc é tratado primeiro pelo menu.
+O auto-avanço continua pelas novas etapas e para ao chegar à última.
+
+Preferências e mundos da demonstração são criados em uma pasta temporária, removida ao fechar a sessão.
+Criar/carregar um mundo volta à biblioteca de demonstração; não abre nem sobrescreve partidas pessoais.
+Aplicar configurações grava apenas o JSON temporário. Ao voltar ao editor, o mapa e a câmera existentes são preservados.
+
+Implementação: `src/editor/tutorial.py` (roteiro), `src/editor/tutorial_ui.py` (menus e cartões),
+`run_editor_session` em `src/main.py` (entrada, renderização e retorno).

@@ -283,18 +283,52 @@ def run_editor_session(window, shader, map_path: str | None = None,
         if key_code is not None and frame_text.isdigit():
             key_steps.setdefault(int(frame_text), []).append(key_code)
 
+    from src.editor.tutorial_ui import TutorialUI, is_ui_step
+    ui_demo = None
+
+    def get_ui():
+        nonlocal ui_demo
+        if ui_demo is None:
+            ui_demo = TutorialUI(window)
+        ui_demo.sync(editor.tutorial)
+        return ui_demo
+
+    def finish_frame():
+        nonlocal frame_index
+        frame_index += 1
+        if max_frames is not None and frame_index >= max_frames:
+            if screenshot_path:
+                fb_w, fb_h = glfw.get_framebuffer_size(window._window)
+                gl.glFinish()
+                pixels = gl.glReadPixels(0, 0, fb_w, fb_h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
+                image = Image.frombytes("RGBA", (fb_w, fb_h), pixels).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                os.makedirs(os.path.dirname(os.path.abspath(screenshot_path)), exist_ok=True)
+                image.save(screenshot_path)
+                print(f"[Screenshot] Frame capturado salvo em: {screenshot_path}")
+            return True
+        window.swap_buffers()
+        return False
+
     def on_key(key, scancode, action, mods):
         del scancode
         if action not in (glfw.PRESS, glfw.REPEAT):
             return False
+        if is_ui_step(editor.tutorial):
+            return get_ui().key(key, action, mods, editor)
         if editor.handle_key(key, action, mods):
             return True
         return camera.handle_key(key, action)
 
     def on_char(codepoint):
-        editor.handle_char(codepoint)
+        if is_ui_step(editor.tutorial):
+            get_ui().menus.char(codepoint)
+        else:
+            editor.handle_char(codepoint)
 
     def on_mouse(button, action, mods):
+        if is_ui_step(editor.tutorial):
+            get_ui().mouse(button, action)
+            return
         del mods
         shift = window.is_key_pressed(glfw.KEY_LEFT_SHIFT)
         alt = (window.is_key_pressed(glfw.KEY_LEFT_ALT) or window.is_key_pressed(glfw.KEY_RIGHT_ALT))
@@ -308,11 +342,17 @@ def run_editor_session(window, shader, map_path: str | None = None,
         editor.handle_mouse_button(button, action, shift, alt=alt)
 
     def on_cursor(x, y):
+        if is_ui_step(editor.tutorial):
+            get_ui().cursor()
+            return
         if pan["active"] and pan["last"] is not None:
             camera.pan_screen(x - pan["last"][0], y - pan["last"][1])
             pan["last"] = (x, y)
 
     def on_scroll(x_offset, y_offset):
+        if is_ui_step(editor.tutorial):
+            get_ui().scroll(y_offset)
+            return
         camera.handle_scroll(x_offset, y_offset)
 
     window.add_key_callback(on_key)
@@ -347,6 +387,15 @@ def run_editor_session(window, shader, map_path: str | None = None,
                 on_key(key_code, 0, glfw.RELEASE, 0)
             camera.update(dt)
             editor.update(dt)          # partículas, tutorial e animações usam o dt real
+            if is_ui_step(editor.tutorial):
+                pan["active"] = False
+                editor.dragging = editor.click_pending = False
+                get_ui().render(editor.tutorial, wait=screenshot_path is not None)
+                if finish_frame():
+                    break
+                continue
+            if ui_demo is not None:
+                ui_demo.index = None
             hud_width, hud_height = window.get_window_size()
             if hud_width <= 0 or hud_height <= 0:
                 glfw.wait_events_timeout(0.1)
@@ -404,24 +453,16 @@ def run_editor_session(window, shader, map_path: str | None = None,
             gl.glDisable(gl.GL_SCISSOR_TEST)
             gl.glViewport(0, 0, fb_w, fb_h)
             editor.render_hud(hud_width, hud_height)
-            frame_index += 1
-            if max_frames is not None and frame_index >= max_frames:
-                if screenshot_path:
-                    fb_w, fb_h = glfw.get_framebuffer_size(window._window)
-                    gl.glFinish()
-                    pixels = gl.glReadPixels(0, 0, fb_w, fb_h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-                    image = Image.frombytes("RGBA", (fb_w, fb_h), pixels).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                    os.makedirs(os.path.dirname(os.path.abspath(screenshot_path)), exist_ok=True)
-                    image.save(screenshot_path)
-                    print(f"[Screenshot] Frame capturado salvo em: {screenshot_path}")
+            if finish_frame():
                 break
-            window.swap_buffers()
     finally:
         window._key_callbacks.clear()
         window._char_callbacks.clear()
         window._mouse_button_callbacks.clear()
         window._cursor_pos_callbacks.clear()
         window._scroll_callbacks.clear()
+        if ui_demo is not None:
+            ui_demo.close()
         editor.delete()
 
 

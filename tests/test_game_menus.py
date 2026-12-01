@@ -257,8 +257,8 @@ def test_welcome_buttons_keep_one_rhythm(tmp_path):
     # a linha separa o tutorial das preferências, com folga dos dois lados
     settings_top = rects['settings'][1]
     assert settings_top - rects['editor_tutorial'][3] >= 24
-    # tudo cabe dentro da coluna e do cartão (topo 126, base 782)
-    assert min(rect[1] for rect in rects.values()) >= 250
+    # o painel foi ampliado para os quatro botões com subtítulo (topo 64, base 828)
+    assert min(rect[1] for rect in rects.values()) >= 180
     assert max(rect[3] for rect in rects.values()) <= 760
     # Sobre/Sair continuam lado a lado, na mesma linha
     assert rects['credits'][1] == rects['exit'][1]
@@ -316,3 +316,19 @@ def test_valid_selection_waits_for_world_activation(tmp_path):
     menus.activate("load:" + other["id"])
     assert menus.result == ("play", other)
     assert menus.world is active
+
+
+@pytest.mark.parametrize("size", [(1024, 640), (1280, 720), (1920, 1080)])
+@pytest.mark.parametrize("text_scale", [1.0, 1.25])
+def test_all_welcome_actions_stay_inside_paper(tmp_path, size, text_scale):
+    menus = GameMenus("test", Preferences(tmp_path / "prefs.json"), WorldLibrary(tmp_path / "worlds"), create_gl=False)
+    menus.preferences.data["text_scale"] = text_scale
+    menus.render(*size)
+    scale = min(size[0] / 1320, size[1] / 876)
+    ox, oy = menus.offset
+    panel = (ox + 748 * scale, oy + 64 * scale, ox + 1272 * scale, oy + 828 * scale)
+    assert {action for _, action in menus.hits} == {
+        "create", "worlds", "editor", "editor_tutorial", "settings", "credits", "exit"}
+    for rect, action in menus.hits:
+        assert panel[0] < rect[0] < rect[2] < panel[2], (action, size)
+        assert panel[1] < rect[1] < rect[3] + 7 * scale < panel[3], (action, size)
