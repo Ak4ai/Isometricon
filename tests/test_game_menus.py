@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from src.core.game_storage import Preferences, WorldLibrary, seed_value
 from src.interactive.game_menus import GameMenus
@@ -234,6 +235,42 @@ def test_welcome_has_editor_entry_and_action(tmp_path):
     assert 'editor' in {action for _, action in menus.hits}
     menus.activate('editor')
     assert menus.result == ('editor', None)
+
+
+def test_welcome_has_tutorial_entry_and_action(tmp_path):
+    menus = GameMenus('test', Preferences(tmp_path/'prefs.json'), WorldLibrary(tmp_path/'worlds'), create_gl=False)
+    menus.render(1320, 876)
+    assert 'editor_tutorial' in {action for _, action in menus.hits}
+    menus.activate('editor_tutorial')
+    assert menus.result == ('editor', 'tutorial')
+
+
+def test_welcome_buttons_keep_one_rhythm(tmp_path):
+    """O pedido do menu: a mesma folga entre os botões (16 px), sem encavalar."""
+    menus = GameMenus('test', Preferences(tmp_path/'prefs.json'), WorldLibrary(tmp_path/'worlds'), create_gl=False)
+    menus.render(1320, 876)
+    rects = {action: rect for rect, action in menus.hits}
+    order = ['create', 'worlds', 'editor', 'editor_tutorial']
+    for previous, following in zip(order, order[1:]):
+        gap = rects[following][1] - rects[previous][3]
+        assert gap == 16, (previous, following, gap)
+    # a linha separa o tutorial das preferências, com folga dos dois lados
+    settings_top = rects['settings'][1]
+    assert settings_top - rects['editor_tutorial'][3] >= 24
+    # tudo cabe dentro da coluna e do cartão (topo 126, base 782)
+    assert min(rect[1] for rect in rects.values()) >= 250
+    assert max(rect[3] for rect in rects.values()) <= 760
+    # Sobre/Sair continuam lado a lado, na mesma linha
+    assert rects['credits'][1] == rects['exit'][1]
+    assert rects['credits'][2] <= rects['exit'][0]
+
+
+def test_menu_routes_the_tutorial_to_the_editor():
+    source = (Path(__file__).resolve().parents[1] / 'src' / 'main.py').read_text(encoding='utf-8')
+    assert "menus.result[1] == 'tutorial'" in source
+    assert 'tutorial=editor_tutorial' in source
+    assert 'def run_editor_session(window, shader, map_path: str | None = None,' in source
+    assert 'tutorial: bool = False' in source
 
 
 def test_pause_has_constructions_action(tmp_path):

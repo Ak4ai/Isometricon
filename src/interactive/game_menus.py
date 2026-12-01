@@ -186,6 +186,8 @@ class GameMenus:
                 self.go(self.return_page)
             elif action == 'editor':
                 self.result = ('editor', None)
+            elif action == 'editor_tutorial':
+                self.result = ('editor', 'tutorial')
             elif action == 'constructions':
                 self.construction_requested = True
                 self.go('game')
@@ -445,7 +447,12 @@ class GameMenus:
             thumbnail = action.startswith('load:')
             decorated = self.page == 'welcome' or danger or action == 'game'
             inset = 100 if thumbnail else 50 if decorated else 16
-            kind = 'create' if action in ('create_world', 'editor') else action.split(':')[0]
+            if action in ('create_world', 'editor'):
+                kind = 'create'
+            elif action == 'editor_tutorial':
+                kind = 'cube'
+            else:
+                kind = action.split(':')[0]
             if decorated:
                 icon(draw,kind,bx+16,by+(height-22)//2,22,color)
             if thumbnail:
@@ -527,14 +534,24 @@ class GameMenus:
             draw.polygon(((350,490),(355,495),(350,500),(345,495)),fill='#E7B65E')
             text((x,166),'SEU PRÓXIMO CAPÍTULO',13,'#7E673A')
             text((x,200),'A aventura espera.',30,INK,True)
-            button(278,'Nova aventura','create','Toda história começa com uma semente',True)
-            button(384,'Continuar aventura','worlds','O mundo aguarda seu retorno')
-            button(474,'Editor de mapa','editor')
-            draw.line((x,540,end,540),fill=LINE)
-            button(556,'Configurações','settings')
-            button(624,'Sobre','credits',bx=x,ex=x+207)
-            button(624,'Sair','exit',bx=x+225,ex=end)
-            text((x,711),'Explore. Crie. Volte para contar.',14,MUTED)
+            # mesma folga (16 px) entre todos os botões da coluna; a linha separa
+            # as ações do editor das preferências sem quebrar o ritmo
+            y = 262
+            button(y,'Nova aventura','create','Toda história começa com uma semente',True)
+            y += 82 + 16
+            button(y,'Continuar aventura','worlds','O mundo aguarda seu retorno')
+            y += 82 + 16
+            button(y,'Editor de mapa','editor')
+            y += 50 + 16
+            button(y,'Tutorial do editor','editor_tutorial')
+            y += 50 + 16
+            draw.line((x,y,end,y),fill=LINE)
+            y += 12
+            button(y,'Configurações','settings')
+            y += 50 + 16
+            button(y,'Sobre','credits',bx=x,ex=x+207)
+            button(y,'Sair','exit',bx=x+225,ex=end)
+            text((x,736),'Explore. Crie. Volte para contar.',14,MUTED)
             text((96,742),'Versão '+self.version,14,'#D3D9C6')
         else:
             text((x,83),title,34 if small else 42,heading=True)

@@ -230,7 +230,8 @@ def print_system_info(version_info: VersionInfo) -> None:
 
 
 def run_editor_session(window, shader, map_path: str | None = None,
-                       screenshot_path: str | None = None, max_frames: int | None = None) -> None:
+                       screenshot_path: str | None = None, max_frames: int | None = None,
+                       tutorial: bool = False) -> None:
     """Abrir o editor numa sessão própria e devolver o controle ao menu.
 
     O editor não deve encerrar a janela: ele libera suas malhas, HUD e câmera e
@@ -242,11 +243,12 @@ def run_editor_session(window, shader, map_path: str | None = None,
     camera.board_rotation = 0
     camera.current_rotation = 0.0
     editor = MapEditor(camera=camera, map_path=map_path, create_gl=True)
-    # --tutorial[=N]: abre a visita guiada sobre a cena de demonstração
+    # --tutorial[=N] ou o botão "Tutorial do editor" do menu: visita guiada sobre
+    # a cena de demonstração
     tutorial_arg = next((a for a in sys.argv[1:] if a == "--tutorial" or a.startswith("--tutorial=")), None)
-    if tutorial_arg is not None:
+    if tutorial or tutorial_arg is not None:
         tutorial_step = 0
-        if "=" in tutorial_arg:
+        if tutorial_arg is not None and "=" in tutorial_arg:
             try:
                 tutorial_step = max(0, int(tutorial_arg.split("=", 1)[1]) - 1)
             except ValueError:
@@ -464,6 +466,7 @@ def main() -> None:
         from src.rendering.diagnostics import log_context
         log_context()
     argv = sys.argv[1:]
+    editor_tutorial = False
     explicit_editor = ("--map-editor" in argv or "--editor-mapa" in argv
                        or "--tutorial" in argv or any(a.startswith("--tutorial=") for a in argv))
     # --apresentacao: os slides da disciplina por cima do terreno ao vivo (ver src/interactive/presentation.py)
@@ -628,9 +631,10 @@ def main() -> None:
             # O editor é uma sessão própria: ao sair, o menu volta no mesmo
             # contexto OpenGL, sem encerrar a aplicação.
             if menus.result and menus.result[0] == 'editor':
+                editor_tutorial = len(menus.result) > 1 and menus.result[1] == 'tutorial'
                 menus.result = None
                 clear_menu_callbacks()
-                run_editor_session(window, shader)
+                run_editor_session(window, shader, tutorial=editor_tutorial)
                 if window.should_close():
                     break
                 menus.go('welcome')
@@ -648,6 +652,7 @@ def main() -> None:
             # Fallback: em versões antigas o resultado podia chegar aqui.
             selected_world = None
             editor_mode = True
+            editor_tutorial = len(menus.result) > 1 and menus.result[1] == 'tutorial'
             terrain_demo, char_demo = False, False
             custom_seed = None
         else:
@@ -658,7 +663,8 @@ def main() -> None:
                 editor_mode = False
     # O editor é uma sessão própria: ao sair, o menu volta no mesmo contexto OpenGL.
     if editor_mode and not show_menu:
-        run_editor_session(window, shader, map_path, screenshot_path, max_frames)
+        run_editor_session(window, shader, map_path, screenshot_path, max_frames,
+                           tutorial=editor_tutorial)
         menus.delete()
         shader.delete()
         window.close()
