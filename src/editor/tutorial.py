@@ -376,7 +376,7 @@ class Tutorial:
             camera.board_rotation = (camera.board_rotation + 18.0 * dt) % 360.0
         elif camera is not None and demo == "projection":
             camera.perspective = int(self._elapsed / 3.0) % 2 == 1
-        elif demo == "translate" and editor.objects:
+        elif demo == "translate" and editor.objects and self._is_demo(editor):
             self._translate_timer = getattr(self, "_translate_timer", 0.0) + dt
             if self._translate_timer >= 1.2:
                 self._translate_timer = 0.0
@@ -393,6 +393,11 @@ class Tutorial:
                 import random
                 light = random.choice(list(lights))
                 editor.particles.ember(light.position, light.color, 3)
+
+    @staticmethod
+    def _is_demo(editor) -> bool:
+        """Só mexe no conteúdo quando é a cena de demonstração (mapa do usuário fica intacto)."""
+        return getattr(editor.project, "name", "") == "tutorial"
 
     def apply(self, editor, camera=None) -> None:
         """Arruma o editor para o passo atual (idempotente)."""
@@ -440,8 +445,9 @@ class Tutorial:
     def _demo_curves(self, editor, camera) -> None:
         editor.tool = "build"
         editor.custom_colour = (90, 170, 235)
-        editor.cursor = (6, 0, 15)
-        editor.stamp_curve()   # idempotente: as células já ocupadas são puladas
+        if self._is_demo(editor):
+            editor.cursor = (6, 0, 15)
+            editor.stamp_curve()   # idempotente: as células já ocupadas são puladas
 
     def _demo_surfaces(self, editor, camera) -> None:
         editor.active_tab = "textures"
