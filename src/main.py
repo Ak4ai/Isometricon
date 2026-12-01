@@ -258,7 +258,13 @@ def run_editor_session(window, shader, map_path: str | None = None,
     camera = IsometricCamera(target=vec3(8.0, 5.6, 8.0), ortho_size=12.0, near=0.1, far=400.0)
     camera.board_rotation = 0
     camera.current_rotation = 0.0
-    editor = MapEditor(camera=camera, map_path=map_path, create_gl=True)
+    # o mesmo par de flags do jogo: --full-shadows força as formas no macOS,
+    # --compat-shadows força a variante leve (padrão no macOS)
+    shadows_compat = sys.platform == "darwin" and "--full-shadows" not in sys.argv
+    if "--compat-shadows" in sys.argv:
+        shadows_compat = True
+    editor = MapEditor(camera=camera, map_path=map_path, create_gl=True,
+                       shadows_compat=shadows_compat)
     # --tutorial[=N] ou o botão "Tutorial do editor" do menu: visita guiada sobre
     # a cena de demonstração
     tutorial_arg = next((a for a in sys.argv[1:] if a == "--tutorial" or a.startswith("--tutorial=")), None)
