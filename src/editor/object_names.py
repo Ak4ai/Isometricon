@@ -23,11 +23,14 @@ def slugify(name: str, default: str = "objeto") -> str:
 
 
 def object_library_paths() -> list[str]:
-    """Objetos de exemplo + objetos exportados, sem mapas."""
-    paths: list[str] = []
-    for directory in (ASSET_OBJECTS, EXPORT_OBJECTS):
-        if os.path.isdir(directory):
-            paths.extend(str(path) for path in Path(directory).glob("*.json"))
+    """Exportados mais recentes primeiro, depois os objetos de exemplo; sem mapas."""
+    exported = []
+    if os.path.isdir(EXPORT_OBJECTS):
+        exported.extend(Path(EXPORT_OBJECTS).glob("*.json"))
     if os.path.exists(LEGACY_EXPORT):
-        paths.append(LEGACY_EXPORT)
-    return sorted(dict.fromkeys(paths))
+        exported.append(Path(LEGACY_EXPORT))
+    exported.sort(key=lambda path: (-path.stat().st_mtime_ns, path.name.casefold()))
+
+    examples = sorted(Path(ASSET_OBJECTS).glob("*.json"), key=lambda path: path.name.casefold()) \
+        if os.path.isdir(ASSET_OBJECTS) else []
+    return list(dict.fromkeys(str(path) for path in (*exported, *examples)))

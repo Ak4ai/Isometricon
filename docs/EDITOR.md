@@ -258,7 +258,8 @@ No mundo procedural os objetos entram pelo **painel de construções**, o mesmo 
 rodar `/schem` no chat (ou abrir com `--object=...`):
 
 - a lista (`F4` ou o botão **Construção**; `F3` pega a próxima) mistura os `.schem`
-  de `assets/schematics/`, a vitrine `formas` e os objetos JSON do editor;
+  de `assets/schematics/`, a vitrine `formas` e os objetos JSON do editor; os
+  objetos exportados mais recentemente aparecem primeiro;
 - o holograma segue o mouse no topo do terreno (caixa verde se cabe, vermelha se
   não) e o clique esquerdo fixa; as setas e `Shift`+`↑`/`↓` ajustam bloco a bloco;
 - `R` gira (portas, escadas e baús giram junto), `V` ou **Selecionar** escolhe uma
