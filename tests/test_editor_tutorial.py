@@ -11,34 +11,40 @@ from src.editor.map_editor import MapEditor
 from src.editor.map_project import MapProject
 from src.editor.particles import MAX_PARTICLES, ParticleSystem
 from src.editor.shadows import project_solid, window_cells, window_origin
-from src.editor.tutorial import STEPS, Tutorial, build_demo_project, render_card
+from src.editor.tutorial import STEPS, Tutorial, TutorialStep, build_demo_project, render_card
 from src.editor.voxel_object import VoxelMaterial, VoxelObject
 from src.math import vec3
 
-OBJECTIVE = {
-    "Primitivas gráficas": 2.5, "Cores": 2.5, "Translação": 2.5, "Escala": 2.5,
-    "Rotação": 2.5, "Projeções": 2.5, "Curvas": 2.5, "Superfícies": 3.0,
-    "Iluminação": 3.0, "Sombra": 3.0, "Brilho": 3.0, "Sistema de partículas": 3.0,
-}
+COURSE_TOPICS = (
+    "Pipeline gráfico", "Primitivas gráficas", "Cores e texturas",
+    "Transformações — translação", "Transformações — escala", "Transformações — rotação",
+    "Projeções", "Curvas", "Superfícies", "Iluminação", "Sombras", "Emissão",
+    "Sistema de partículas",
+)
+
+
+def test_tutorial_covers_the_course_topics():
+    """Um passo por tópico da matéria, na ordem do pipeline; nada de pesos de avaliação."""
+    topics = [step.topic for step in STEPS]
+    for topic in COURSE_TOPICS:
+        assert topic in topics, topic
+    # a ordem segue a aula: primitivas antes de transformações, projeção, curvas...
+    assert topics.index("Primitivas gráficas") < topics.index("Transformações — translação")
+    assert topics.index("Transformações — rotação") < topics.index("Projeções")
+    assert topics.index("Projeções") < topics.index("Curvas") < topics.index("Superfícies")
+    assert topics.index("Superfícies") < topics.index("Iluminação") < topics.index("Sombras")
+    assert topics.index("Sombras") < topics.index("Sistema de partículas")
+
+
+def test_tutorial_has_no_grading_weights():
+    from dataclasses import fields
+
+    names = {field.name for field in fields(TutorialStep)}
+    assert "weight" not in names and "criterion" not in names
 
 
 def _editor() -> MapEditor:
     return MapEditor(camera=IsometricCamera(target=vec3(8, 5, 8), ortho_size=12), create_gl=False)
-
-
-def test_tutorial_covers_every_objective_criterion_with_its_weight():
-    seen = {}
-    for step in STEPS:
-        seen.setdefault(step.criterion, []).append(step.weight)
-    for criterion, weight in OBJECTIVE.items():
-        assert criterion in seen, criterion
-        assert seen[criterion] == [weight], (criterion, seen[criterion])
-    # os objetivos somam 32,5 e os dois subjetivos fecham os 40,0 da tabela
-    objective_total = sum(OBJECTIVE.values())
-    assert objective_total == pytest.approx(32.5)
-    subjective = sum(step.weight for step in STEPS if step.criterion in ("Criatividade", "Conteúdo extra"))
-    assert subjective == pytest.approx(7.5)
-    assert objective_total + subjective == pytest.approx(40.0)
 
 
 def test_every_step_has_content():

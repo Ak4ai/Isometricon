@@ -119,12 +119,15 @@ Pintar, Carimbar e Selecionar continuam usando o botão esquerdo.
 
 ## 🎓 Modo tutorial (visita guiada)
 
-Espelha o **modo apresentação** do jogo, mas dentro do editor: cada passo mostra
-um cartão com o critério (e o peso), o que a feature faz e, em destaque, o que é
-**nosso incremento**. O editor se arruma sozinho para o passo — escolhe a
-ferramenta, a cor, o item, a aba, a rotação, a projeção, liga a sombra e solta as
-partículas — e a cena de demonstração (`build_demo_project`) já tem piso, itens
-parciais, torre, lâmpadas e um objeto carimbado.
+Espelha o **modo apresentação** do jogo, mas dentro do editor e no vocabulário
+da matéria: cada passo mostra um **tópico de Computação Gráfica** (pipeline,
+primitivas, cores, transformações, projeções, curvas, superfícies, iluminação,
+sombras, emissão, partículas), como o editor implementa e, em destaque, a
+**nossa parte**. Sem pesos e sem tabela de nota: é um roteiro didático para a
+apresentação. O editor se arruma sozinho para o passo — escolhe a ferramenta, a
+cor, o item, a aba, a rotação, a projeção, liga a sombra e solta as partículas —
+e a cena de demonstração (`build_demo_project`) já tem piso, itens parciais,
+torre, lâmpadas e um objeto carimbado.
 
 ```bash
 python src/main.py --tutorial        # começa no primeiro passo, na cena de demonstração
@@ -142,27 +145,24 @@ os atalhos de navegação, o editor continua funcionando no meio da explicação
 | `Home` / `End` | primeiro / último |
 | `F1` / `Esc` | sair do tutorial |
 
-### Os passos e a tabela de avaliação
+### Os passos e o tópico da aula
 
-| # | Passo | Critério | Peso |
-|---|---|---|---|
-| 1 | O editor é nosso (abertura) | Criatividade | 4,5 |
-| 2 | Primitivas gráficas | Primitivas gráficas | 2,5 |
-| 3 | Cores | Cores | 2,5 |
-| 4 | Translação | Translação | 2,5 |
-| 5 | Escala | Escala | 2,5 |
-| 6 | Rotação | Rotação | 2,5 |
-| 7 | Projeções | Projeções | 2,5 |
-| 8 | Curvas | Curvas | 2,5 |
-| 9 | Superfícies | Superfícies | 3,0 |
-| 10 | Iluminação | Iluminação | 3,0 |
-| 11 | Sombra | Sombra | 3,0 |
-| 12 | Brilho | Brilho | 3,0 |
-| 13 | Sistema de partículas | Sistema de partículas | 3,0 |
-| 14 | O que é nosso, no fim | Conteúdo extra | 3,0 |
-
-Os critérios objetivos somam **32,5** e os dois subjetivos fecham **40,0**
-(o teste `tests/test_editor_tutorial.py` confere a conta).
+| # | Tópico | O que o passo mostra |
+|---|---|---|
+| 1 | Pipeline gráfico | vértice → triângulo → fragmento; modelar, transformar, projetar, iluminar |
+| 2 | Primitivas gráficas | cubo (6 quads), caixas parciais (laje, escada, cerca…) e planos (plantas) |
+| 3 | Cores e texturas | rgb, roda HSV em coordenadas polares, cor por vértice e UV |
+| 4 | Transformações — translação | matriz de translação; setas movem o objeto, câmera com pan |
+| 5 | Transformações — escala | escala do volume (F6/F7), do pincel e da HUD |
+| 6 | Transformações — rotação | rotação em Y do carimbo (R) e do tabuleiro (Q/E) |
+| 7 | Projeções | ortográfica × perspectiva (P), FOV e divisão por w |
+| 8 | Curvas | Bézier quadrática amostrada em voxels (B); roda e pulso como curvas |
+| 9 | Superfícies | faces com normal e UV, culling, plataforma e superfícies parciais |
+| 10 | Iluminação | ambiente + difusa (N·L) e luzes pontuais com atenuação |
+| 11 | Sombras | raios do sol contra a janela 48×32×48, penumbra; J liga/desliga |
+| 12 | Emissão | canal > 1 vira brilho somado à iluminação |
+| 13 | Sistema de partículas | estado (posição, velocidade, vida) integrado por quadro |
+| 14 | Fechamento | o que é nosso e como o mapa vira `/schem` no mundo |
 
 ### O que cada passo acrescentou ao editor
 
