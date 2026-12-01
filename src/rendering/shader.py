@@ -143,10 +143,13 @@ class Shader:
         # Todo sampler precisa de uma unidade própria e estável. Em especial,
         # um sampler de array com unidade padrão 0 colide com o sampler2D do
         # atlas e o driver recusa o draw (GL_INVALID_OPERATION) no macOS.
+        # compilar a variante não pode desligar o programa que já estava em uso:
+        # o desenho corrente continua no shader dele (e os uniforms seguintes valem)
+        previous = int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM))
         gl.glUseProgram(program_id)
         self.sampler_units = self._assign_sampler_units(program_id)
         self._assign_image_units(program_id)
-        gl.glUseProgram(0)
+        gl.glUseProgram(previous if previous and gl.glIsProgram(previous) else 0)
         log_samplers(program_id, self.sampler_units, os.path.basename(self.fragment_path))
         return program_id
 
@@ -374,6 +377,12 @@ class Shader:
         programs = {int(program) for program, _ in self._variants.values() if program}
         programs.add(int(getattr(self, "program_id", 0) or 0))
         programs.discard(0)
+        if programs:
+            try:
+                if int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM)) in programs:
+                    gl.glUseProgram(0)     # não dá para apagar o programa em uso
+            except Exception:
+                pass       # sem contexto (shader que nem chegou a compilar): nada a desligar
         for program in programs:
             try:
                 gl.glDeleteProgram(program)

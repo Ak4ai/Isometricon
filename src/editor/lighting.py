@@ -81,10 +81,18 @@ def _collect(obj: VoxelObject, offset: tuple[int, int, int] = (0, 0, 0),
         materials = [obj.materials[obj.get(*cell)] for cell in group]
         level = max(material.light for material in materials)
         count = len(materials)
-        colour = tuple(  # type: ignore[arg-type]
-            sum(material.color[channel] for material in materials) / (255.0 * count)
-            for channel in range(3)
-        )
+        # a cor da LUZ é a do bloco luminoso (a mesma do mundo), não a cor da
+        # superfície: a lanterna pode estar branca/pintada e ainda emite luz quente
+        source = light_for_block(next(
+            (material.item or material.texture for material in materials
+             if material.light == level), materials[0].item or materials[0].texture))
+        if source is not None:
+            colour = tuple(source[1])
+        else:
+            colour = tuple(  # type: ignore[arg-type]
+                sum(material.color[channel] for material in materials) / (255.0 * count)
+                for channel in range(3)
+            )
         centre = tuple(  # type: ignore[arg-type]
             offset[axis] + sum(cell[axis] for cell in group) / count + 0.5
             for axis in range(3)
@@ -155,17 +163,19 @@ def collect_structure_lights(structures: Sequence, limit: int = MAX_POINT_LIGHTS
         grid = schematic.grid
         for y, z, x in np.argwhere(grid != "minecraft:air"):
             light = int(stored[y, z, x]) if stored is not None else 0
-            inferred = light_for_block(grid[y, z, x]) if light <= 0 else None
-            if inferred is not None:
-                light, default_color = inferred
-            elif light <= 0:
-                continue
-            else:
-                default_color = (1.0, 0.78, 0.38)
-            if tints is not None:
+            found = light_for_block(grid[y, z, x])
+            if light <= 0:
+                if found is None:
+                    continue
+                light, color = found
+            elif found is not None:
+                # bloco luminoso conhecido: a luz é a do bloco (quente), como no editor;
+                # a cor do material é da superfície e não da emissão
+                color = tuple(found[1])
+            elif tints is not None:
                 color = tuple(float(v) for v in tints[y, z, x][:3])
             else:
-                color = default_color
+                color = (1.0, 0.78, 0.38)
             lights.append(PointLight(
                 (origin[0] + int(x) + 0.5, origin[1] + int(y) + 0.5, origin[2] + int(z) + 0.5),
                 color, 5.0 + light * 0.55, light / 15.0,

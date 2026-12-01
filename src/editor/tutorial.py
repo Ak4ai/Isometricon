@@ -1,13 +1,15 @@
-"""Modo tutorial do editor: um cartão por critério, com demonstração ao vivo.
+"""Modo tutorial do editor: um cartão por tópico de Computação Gráfica.
 
 Espelha o modo apresentação do jogo (``src/interactive/presentation.py``), mas
-dentro do editor: o cartão explica o critério e o editor se arruma sozinho para
-mostrar a feature (ferramenta, cor, item, câmera, projeção, sombra, partículas).
-As setas/Espaço navegam, ``F1``/``Esc`` saem e as demais teclas continuam
-funcionando — dá para mexer no editor no meio da explicação.
+dentro do editor: o cartão explica o conceito da aula e o editor se arruma
+sozinho para mostrar a feature (ferramenta, cor, item, câmera, projeção,
+sombra, partículas). As setas/Espaço navegam, ``F1``/``Esc`` saem e as demais
+teclas continuam funcionando — dá para mexer no editor no meio da explicação.
 
-A lista ``STEPS`` cobre a tabela de avaliação: os critérios objetivos somam
-32,5 e os dois subjetivos (criatividade 4,5 e conteúdo extra 3) fecham 40,0.
+Os passos seguem a ordem da matéria: pipeline, primitivas, cores, translação,
+escala, rotação, projeções, curvas, superfícies, iluminação, sombras, emissão e
+partículas. Não há pesos: cada cartão mostra o conceito, o que o editor faz e,
+em destaque, o que é a nossa parte.
 """
 
 from __future__ import annotations
@@ -32,8 +34,7 @@ CARD_HEIGHT = 366
 class TutorialStep:
     key: str
     title: str
-    criterion: str
-    weight: float
+    topic: str
     summary: str
     bullets: tuple[str, ...]
     ours: tuple[str, ...]
@@ -42,155 +43,154 @@ class TutorialStep:
 
 STEPS: tuple[TutorialStep, ...] = (
     TutorialStep(
-        key="intro", title="O editor de mapa é nosso", criterion="Criatividade", weight=4.5,
-        summary="Um editor 3D isométrico vivo, dentro do mesmo motor do jogo, para montar mapas e objetos.",
+        key="pipeline", title="Da geometria à tela", topic="Pipeline gráfico",
+        summary="Um quadro 3D nasce de vértices, passa por transformações e projeção, é rasterizado e só então recebe luz.",
         bullets=(
-            "O canvas mostra o volume em 3D; a lateral tem as ferramentas, a cor, a textura e os itens.",
-            "O que você monta vira um .json e o /schem exporta para o mundo como construção.",
-            "A câmera é a isométrica do jogo: as mesmas matrizes de projeção e visão.",
+            "Vértice → triângulo → fragmento: o editor desenha quads (dois triângulos) e o shader pinta cada pixel.",
+            "A ordem aqui é a da aula: modelar (voxels) → transformar (matrizes) → projetar (câmera) → iluminar → rasterizar.",
+            "Tudo o que você monta vira um .json e o /schem exporta para o mundo como construção.",
         ),
-        ours=("Todo o editor: plataforma, HUD, ferramentas, biblioteca, desfazer, importação/exportação.",),
+        ours=("O editor inteiro: HUD, ferramentas, biblioteca e o pipeline do jogo reaproveitado.",),
         demo="intro",
     ),
     TutorialStep(
-        key="primitivas", title="Primitivas gráficas", criterion="Primitivas gráficas", weight=2.5,
-        summary="O que o editor sabe desenhar, do cubo cheio às formas parciais de um bloco do Minecraft.",
+        key="primitivas", title="Cubo, caixa e plano", topic="Primitivas gráficas",
+        summary="A unidade é o triângulo: o cubo são seis quads (12 triângulos) e os blocos parciais são caixas ou planos.",
         bullets=(
-            "Cubo: um voxel inteiro, seis faces (quads) com cor e textura por célula.",
-            "Caixa: laje, escada, cerca, muro, barras, alçapão, bolo — uma ou mais caixas por célula.",
-            "Plano: plantas e flores são dois quads em cruz, com alpha; linhas desenham grade e seleção.",
+            "Cubo: um voxel = seis faces, cada uma com normal e UV próprios.",
+            "Caixa: laje, escada, cerca, muro, barras e alçapão são uma ou mais caixas por célula.",
+            "Plano: plantas e flores são dois quads em cruz, com alpha.",
         ),
-        ours=("O modelo de formas parciais (Box/Quad) e os 32 itens da aba Itens.",),
+        ours=("O modelador de formas parciais (Box/Quad) e os 32 itens da aba Itens.",),
         demo="primitives",
     ),
     TutorialStep(
-        key="cores", title="Cores", criterion="Cores", weight=2.5,
-        summary="Cada voxel tem cor própria, e a cor pode vir da paleta, da roda HSV ou da textura.",
+        key="cores", title="RGB, HSV e UV", topic="Cores e texturas",
+        summary="A cor final é a cor do vértice multiplicada pela textura; a roda HSV é um círculo em coordenadas polares.",
         bullets=(
-            "Roda de cor: matiz pelo ângulo e saturação pelo raio (coordenadas polares).",
-            "Paleta e recentes para repetir a cor; o valor (claro/escuro) fica na barra de baixo.",
-            "A mesma célula pode trocar de cor sem trocar de forma; a textura multiplica a cor.",
+            "Matiz = ângulo, saturação = raio, valor = barra: a roda é uma parametrização polar.",
+            "Cor por voxel (cor do vértice) e textura por face (coordenadas UV no atlas).",
+            "A textura multiplica a cor do vértice: pintar tinge o desenho sem trocar o padrão.",
         ),
         ours=("A roda HSV, a paleta, os recentes e a cor por voxel.",),
         demo="colours",
     ),
     TutorialStep(
-        key="translacao", title="Translação", criterion="Translação", weight=2.5,
-        summary="Mover no espaço: o objeto selecionado, a câmera e o cursor.",
+        key="translacao", title="Mover no espaço", topic="Transformações — translação",
+        summary="Translação é uma matriz 4×4 que soma um deslocamento; é o T da cadeia model → view → projeção.",
         bullets=(
-            "Fora do tutorial, as setas transladam o objeto selecionado (aqui ele anda sozinho); Page Up/Down mudam o y.",
-            "A câmera anda com Shift + arrastar (ou o botão do meio), e a roda aproxima.",
-            "O cursor fica na célula sob o mouse; a moldura amarela marca a célula atual.",
+            "As setas somam (dx, dy, dz) à posição do objeto selecionado; PageUp/PageDown mudam o y.",
+            "A câmera translada o alvo (pan); o ângulo isométrico não muda.",
         ),
         ours=("A translação por setas do objeto selecionado e o arrasto isométrico da câmera.",),
         demo="translate",
     ),
     TutorialStep(
-        key="escala", title="Escala", criterion="Escala", weight=2.5,
-        summary="Escalas do volume, do pincel e da interface.",
+        key="escala", title="Escala: do pincel à janela", topic="Transformações — escala",
+        summary="Escala multiplica coordenadas; aqui ela aparece no volume de edição, no pincel e na própria interface.",
         bullets=(
-            "F6/F7 redimensionam o volume de edição (1 a 64 células por eixo).",
-            "+/- mudam o pincel: de 1 célula a um bloco inteiro de uma vez.",
-            "A interface se ajusta sozinha ao tamanho da janela (de 1280x720 a 4K) sem estourar.",
+            "F6/F7 redimensionam o volume (1 a 64 células por eixo) — uma escala não uniforme do domínio.",
+            "+/− mudam o pincel de 1 célula ao bloco inteiro.",
+            "A HUD se ajusta à janela (de 1280×720 a 4K) sem estourar.",
         ),
         ours=("O volume redimensionável, o pincel e a HUD que se adapta à janela.",),
         demo="scale",
     ),
     TutorialStep(
-        key="rotacao", title="Rotação", criterion="Rotação", weight=2.5,
-        summary="Girar o carimbo, o tabuleiro e a câmera.",
+        key="rotacao", title="Girar: carimbo e tabuleiro", topic="Transformações — rotação",
+        summary="Rotação em Y é outra matriz 4×4; aqui ela anda em passos de 90° para manter o grid alinhado.",
         bullets=(
-            "R gira o objeto carimbado em passos de 90° antes de colocar.",
-            "Q/E giram o tabuleiro inteiro em 90°; a câmera anima até o novo ângulo.",
-            "As matrizes são as mesmas do jogo (model, view, projeção).",
+            "R gira o objeto carimbado antes de colocar.",
+            "Q/E giram o tabuleiro inteiro; a câmera anima até o novo ângulo.",
+            "A luz e a sombra acompanham a cena girada (o sol é fixo em relação ao tabuleiro).",
         ),
         ours=("A rotação do carimbo e a animação do tabuleiro.",),
         demo="rotate",
     ),
     TutorialStep(
-        key="projecoes", title="Projeções", criterion="Projeções", weight=2.5,
-        summary="Ortográfica por padrão, perspectiva quando você quer olhar como no jogo.",
+        key="projecoes", title="Ortográfica × perspectiva", topic="Projeções",
+        summary="A projeção leva o espaço da câmera para o clip: a ortográfica preserva paralelas, a perspectiva divide por w.",
         bullets=(
-            "Ortográfica: paralelas continuam paralelas — a isométrica clássica, sem distorção.",
-            "P: alterna para perspectiva (FOV de 18°); Page Up/Down inclinam a câmera nesse modo.",
-            "A troca é só a matriz de projeção; a cena e o modelo não mudam.",
+            "Ortográfica (padrão): paralelas continuam paralelas — a isométrica clássica, sem distorção.",
+            "P: perspectiva com FOV de 18°; PageUp/PageDown inclinam a câmera nesse modo.",
+            "Só a matriz de projeção muda; a cena e o modelo continuam os mesmos.",
         ),
-        ours=("O interruptor de projeção no editor (tecla P) com a matriz de perspectiva do jogo.",),
+        ours=("O interruptor de projeção no editor (tecla P), com a matriz do jogo.",),
         demo="projection",
     ),
     TutorialStep(
-        key="curvas", title="Curvas", criterion="Curvas", weight=2.5,
-        summary="Curvas aparecem na geração de geometria e na própria interface.",
+        key="curvas", title="Bézier: a curva que vira voxel", topic="Curvas",
+        summary="A curva quadrática B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2 é amostrada, e cada amostra vira uma célula.",
         bullets=(
-            "B carimba um arco a partir de uma curva de Bézier quadrática: 64 amostras viram voxels.",
-            "A roda de cor é um círculo em coordenadas polares; o pulso do cursor é um seno no tempo.",
-            "Os cantos arredondados da interface também são curvas (arcos de raio fixo).",
+            "B carimba o arco no cursor com três pontos de controle e 64 amostras.",
+            "A roda de cor (coordenadas polares) e o pulso do cursor (seno) também são curvas.",
+            "Os cantos arredondados da interface são arcos de raio fixo.",
         ),
-        ours=("A ferramenta de arco (B) — a curva vira geometria no mapa.",),
+        ours=("A ferramenta de arco (B): a curva vira geometria no mapa.",),
         demo="curves",
     ),
     TutorialStep(
-        key="superficies", title="Superfícies", criterion="Superfícies", weight=3.0,
-        summary="A superfície é onde a luz e a textura acontecem: plataforma, faces e planos.",
+        key="superficies", title="Faces, normais e UV", topic="Superfícies",
+        summary="Superfície é o que a luz enxerga: cada face tem normal (sombreamento), UV (textura) e orientação.",
         bullets=(
-            "A plataforma é um quad (dois triângulos) com grade e borda desenhadas no fragment shader.",
-            "As faces dos voxels são quads com normal, cor e UV; as faces escondidas são descartadas.",
-            "Superfícies parciais (laje, planta) são desenhadas duas vezes quando precisam aparecer dos dois lados.",
+            "A normal decide o quanto a face recebe de luz; o UV decide que pedaço da textura aparece nela.",
+            "Culling: a face entre dois cubos não é gerada; a plataforma é um quad com grade no fragment shader.",
+            "Superfícies parciais (laje, planta) são desenhadas dos dois lados quando precisam.",
         ),
         ours=("A plataforma do editor, o descarte de faces e as superfícies parciais dos itens.",),
         demo="surfaces",
     ),
     TutorialStep(
-        key="iluminacao", title="Iluminação", criterion="Iluminação", weight=3.0,
-        summary="Luz direcional do sol, luz ambiente e as luzes pontuais dos materiais luminosos.",
+        key="iluminacao", title="Ambiente, difusa e pontuais", topic="Iluminação",
+        summary="O modelo é Lambert (meia-lambert): ambiente + N·L; as lâmpadas somam luzes pontuais com atenuação.",
         bullets=(
-            "O sol e o ambiente vêm em uniforms; a normal de cada face decide o quanto ela recebe.",
-            "Material com luz (> 0) vira uma luz pontual, agrupada por objeto e limitada a 8 por cena.",
-            "A luz pontual ilumina o chão da plataforma e as faces vizinhas, com queda quadrática.",
+            "O sol e o ambiente chegam em uniforms; a normal de cada face decide o quanto ela recebe.",
+            "Material com luz vira uma luz pontual (até 8 por cena), com raio e queda quadrática.",
+            "A luz pontual ilumina o chão e as faces vizinhas, como no jogo.",
         ),
         ours=("O sistema de luzes pontuais por material e o agrupamento das lâmpadas.",),
         demo="lighting",
     ),
     TutorialStep(
-        key="sombra", title="Sombra", criterion="Sombra", weight=3.0,
-        summary="A sombra do sol é a mesma do jogo: raios contra a janela de blocos.",
+        key="sombra", title="Raios do sol contra a grade", topic="Sombras",
+        summary="Sombra é oclusão: lançamos um raio do ponto até o sol e testamos se algo barra o caminho antes.",
         bullets=(
-            "O editor monta uma janela de 48x32x48 células a partir do mapa e usa o SunShadowRenderer do jogo.",
-            "O shader lança raios do sol contra a grade e escurece só o que está na sombra, com penumbra.",
+            "O editor monta uma janela 48×32×48 do mapa e usa o mesmo SunShadowRenderer do jogo.",
+            "O shader testa a oclusão, aplica penumbra e escurece só o que está na sombra.",
             "J liga/desliga; a mesma sombra aparece no /schem depois de exportar.",
         ),
-        ours=("As sombras dentro do editor, com o pipeline do mundo (não havia sombra antes).",),
+        ours=("As sombras dentro do editor, com o pipeline do mundo.",),
         demo="shadow",
     ),
     TutorialStep(
-        key="brilho", title="Brilho", criterion="Brilho", weight=3.0,
-        summary="Blocos luminosos emitem: a cor do vértice passa de 1 e o shader soma a emissão.",
+        key="brilho", title="Brilho: quando a superfície é a fonte", topic="Emissão",
+        summary="Emissão é luz própria: a cor do vértice passa de 1 e o shader soma esse excesso ao resultado.",
         bullets=(
             "Glowstone, lâmpada do mar, tocha e lanterna têm nível de luz no material.",
-            "O editor multiplica a cor do material pela cor quente do bloco: o objeto brilha sem estourar.",
-            "O brilho é somado por cima da iluminação — a face não depende do sol para ser vista.",
+            "A emissão não depende do sol: a face brilha mesmo na sombra.",
+            "O brilho é somado por cima da iluminação, sem estourar a textura.",
         ),
-        ours=("O brilho dos materiais luminosos no editor e a cor quente por tipo de bloco.",),
+        ours=("O brilho dos materiais luminosos no editor.",),
         demo="glow",
     ),
     TutorialStep(
-        key="particulas", title="Sistema de partículas", criterion="Sistema de partículas", weight=3.0,
-        summary="Brasas saem das lâmpadas e poeira levanta quando um voxel entra ou sai.",
+        key="particulas", title="Vida, velocidade e desenho", topic="Sistema de partículas",
+        summary="Partículas são muitos elementos simples com estado (posição, velocidade, vida), integrados a cada quadro.",
         bullets=(
-            "Cada partícula é um cubinho com posição, velocidade, vida, tamanho e cor.",
             "Brasas sobem serpenteando e somem encolhendo; a poeira cai e desacelera.",
-            "As partículas usam a mesma malha dinâmica e o mesmo shader do mundo.",
+            "Cada partícula é um cubinho com cor e tamanho; a malha dinâmica é refeita por quadro.",
+            "Usam o mesmo shader do mundo: a brasa também emite.",
         ),
-        ours=("O sistema de partículas do editor (não existia partícula nenhuma).",),
+        ours=("O sistema de partículas do editor.",),
         demo="particles",
     ),
     TutorialStep(
-        key="fim", title="O que é nosso, no fim das contas", criterion="Conteúdo extra", weight=3.0,
-        summary="O editor inteiro é a nossa parte do trabalho — a interface também conta.",
+        key="fim", title="O que fizemos, em uma frase", topic="Fechamento",
+        summary="O editor é a nossa parte do trabalho: modela, transforma, projeta, ilumina e exporta para o jogo.",
         bullets=(
-            "Editor, HUD, itens, luzes, sombras e partículas: tudo foi feito para este projeto.",
-            "Rode com --tutorial para a visita guiada; F1 abre de novo a qualquer momento.",
-            "O mapa salvo vira objeto no mundo: o mesmo conteúdo nos dois modos.",
+            "Rode com --tutorial; F1 abre de novo e o botão Tutorial do menu entra direto.",
+            "O mapa salvo vira construção no mundo: o mesmo conteúdo nos dois modos.",
+            "A interface também é nossa: HUD, abas, itens e os cartões deste tutorial.",
         ),
         ours=("A integração com o jogo: o mapa do editor é o /schem que o mundo carrega.",),
         demo="end",
@@ -238,13 +238,12 @@ def render_card(step: TutorialStep, index: int, total: int) -> Image.Image:
                            fill=(15, 19, 26, 240), outline=(196, 150, 45, 255), width=2)
 
     draw.text((24, 14), "MODO TUTORIAL", font=ui_font(14, bold=True), fill=(240, 205, 120, 255))
-    draw.text((150, 14), "EDITOR DE MAPA — ISOMETRICON", font=small, fill=(150, 165, 185, 255))
+    draw.text((150, 14), "COMPUTAÇÃO GRÁFICA — ISOMETRICON", font=small, fill=(150, 165, 185, 255))
     counter = f"{index + 1} / {total}"
     draw.text((width - 24 - draw.textlength(counter, font=small), 14), counter, font=small,
               fill=(150, 165, 185, 255))
 
-    badge_text = (f"CRITÉRIO: {step.criterion.upper()}  ·  PESO {step.weight:.1f}"
-                  if step.weight else f"CRITÉRIO: {step.criterion.upper()}  ·  SUBJETIVO")
+    badge_text = f"TÓPICO · {step.topic.upper()}"
     badge_w = draw.textlength(badge_text, font=label_font) + 22
     draw.rounded_rectangle((22, 44, 22 + badge_w, 70), radius=6, fill=(196, 150, 45, 255))
     draw.text((33, 50), badge_text, font=label_font, fill=(20, 24, 30, 255))
@@ -266,7 +265,7 @@ def render_card(step: TutorialStep, index: int, total: int) -> Image.Image:
     y += 12
     draw.line((24, y, width - 24, y), fill=(80, 95, 115, 180), width=1)
     y += 10
-    draw.text((24, y), "NOSSO INCREMENTO", font=ui_font(14, bold=True), fill=(240, 205, 120, 255))
+    draw.text((24, y), "NOSSA PARTE", font=ui_font(14, bold=True), fill=(240, 205, 120, 255))
     y += 22
     for wrapped in ours_lines:
         draw.text((46, y), wrapped, font=body, fill=(247, 220, 160, 255))

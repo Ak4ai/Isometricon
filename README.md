@@ -257,10 +257,10 @@ lateral sólida à direita. O canvas encolhe junto com a janela; os cliques do
 mundo são convertidos para o viewport do canvas e não para a janela inteira.
 
 **Modo tutorial:** `python src/main.py --tutorial` (ou `--tutorial=N`) abre a
-visita guiada pelo editor — um cartão por critério (primitivas, cores,
-translação, escala, rotação, projeções, curvas, superfícies, iluminação, sombra,
-brilho e partículas), com o editor se arrumando sozinho para demonstrar cada
-feature. `F1` abre a qualquer momento e o botão **Tutorial** da HUD faz o mesmo;
+visita guiada pelo editor — um cartão por tópico de Computação Gráfica
+(pipeline, primitivas, cores, translação, escala, rotação, projeções, curvas,
+superfícies, iluminação, sombras, emissão e partículas), com o editor se
+arrumando sozinho para demonstrar cada feature e com a nossa parte em destaque. `F1` abre a qualquer momento e o botão **Tutorial** da HUD faz o mesmo;
 `←/→` navegam, `F1`/`Esc` saem. O detalhe dos passos e da tabela de avaliação
 está em [docs/EDITOR.md](docs/EDITOR.md#-modo-tutorial-visita-guiada).
 

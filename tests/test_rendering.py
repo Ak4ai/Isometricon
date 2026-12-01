@@ -99,6 +99,10 @@ def test_mesh_creation_and_draw(gl_context):
 
     indices = np.array([0, 1, 2], dtype=np.uint32)
 
+    # desenhar exige um programa ligado: o teste não herda o shader do caso anterior
+    shader = Shader("assets/shaders/world.vert", "assets/shaders/world.frag")
+    shader.use()
+
     mesh = Mesh(vertices, indices)
     assert mesh.vao > 0
     assert mesh.vbo > 0
@@ -110,6 +114,7 @@ def test_mesh_creation_and_draw(gl_context):
 
     mesh.delete()
     assert mesh.vao == 0
+    shader.delete()
 
 
 def test_chunk_mesh_textured_upload_and_draw(gl_context):
@@ -165,3 +170,24 @@ def test_chunk_mesh_textured_upload_and_draw(gl_context):
             mesh.delete()
         shader.delete()
         gl.glDeleteTextures(1, [texture])
+
+
+def test_compiling_a_variant_keeps_the_current_program(gl_context):
+    """Compilar uma variante (sombra compat/shapes) não pode desligar o shader em uso."""
+    import OpenGL.GL as gl
+
+    shader = Shader("assets/shaders/world_textured.vert", "assets/shaders/world_textured.frag")
+    shader.use()
+    assert gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM) == shader.program_id
+    shader.set_defines(("COMPAT_SUN_SHADOWS",))
+    assert gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM) == shader.program_id, "o shader tem de continuar ligado"
+    shader.set_mat4("u_ShadowInvModel", np.eye(4, dtype=np.float32))   # não pode dar GL_INVALID_OPERATION
+
+    # compilar uma variante enquanto OUTRO shader desenha mantém o outro ligado
+    other = Shader("assets/shaders/world_textured.vert", "assets/shaders/world_textured.frag")
+    other.use()
+    shader.set_defines(("SHADOW_SHAPES",))
+    assert gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM) == other.program_id
+
+    other.delete()
+    shader.delete()
