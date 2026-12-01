@@ -2,9 +2,11 @@
 
 O editor não altera o formato de ``Chunk3D``: um objeto é uma grade própria
 (``blocks``) cujo valor é um índice na paleta de materiais (``-1`` = vazio).
-Cada material combina uma cor RGB com o nome de um tile de textura. A cena
-resultante é renderizada como uma malha comum, com a mesma iluminação e o
-mesmo shader do terreno.
+Cada material combina uma cor RGB com o nome de um tile de textura, a luz e,
+opcionalmente, um *item*: um bloco parcial do Minecraft (laje, degrau, tocha,
+planta) cuja forma vem de ``src/world/block_shapes.py``. A cena resultante é
+renderizada como uma malha comum, com a mesma iluminação e o mesmo shader do
+terreno.
 """
 
 from __future__ import annotations
@@ -41,15 +43,18 @@ def _colour(value: Sequence[int]) -> tuple[int, int, int]:
 
 @dataclass(frozen=True)
 class VoxelMaterial:
-    """Cor, textura e luz de um voxel.
+    """Cor, textura, luz e forma de um voxel.
 
     ``light`` é a intensidade emissiva (0 a 15); materiais com luz também
-    alimentam as luzes pontuais do shader do editor.
+    alimentam as luzes pontuais do shader do editor. ``item`` é o nome de um
+    bloco parcial do Minecraft (``src/editor/items.py``, forma em
+    ``src/world/block_shapes.py``); vazio quer dizer cubo cheio.
     """
 
     color: tuple[int, int, int]
     texture: str = "white_concrete"
     light: int = 0
+    item: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "color", _colour(self.color))
@@ -61,9 +66,13 @@ class VoxelMaterial:
         if not 0 <= light <= 15:
             raise ValueError("A luz do material deve estar entre 0 e 15.")
         object.__setattr__(self, "light", light)
+        object.__setattr__(self, "item", str(self.item or "").strip())
 
     def to_dict(self) -> dict:
-        return {"color": list(self.color), "texture": self.texture, "light": self.light}
+        data = {"color": list(self.color), "texture": self.texture, "light": self.light}
+        if self.item:
+            data["item"] = self.item
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "VoxelMaterial":
@@ -71,7 +80,8 @@ class VoxelMaterial:
             raise ValueError("Material inválido.")
         return cls(tuple(data.get("color", (255, 255, 255))),
                    str(data.get("texture", "white_concrete")),
-                   int(data.get("light", 0)))
+                   int(data.get("light", 0)),
+                   str(data.get("item", "") or ""))
 
 
 class VoxelObject:
@@ -110,11 +120,11 @@ class VoxelObject:
     # Dimensões e paleta
     # ------------------------------------------------------------------
     def add_material(self, material: VoxelMaterial | tuple[int, int, int], texture: str | None = None,
-                     light: int = 0) -> int:
+                     light: int = 0, item: str = "") -> int:
         """Acrescenta (ou reutiliza) um material e devolve seu índice."""
         if not isinstance(material, VoxelMaterial):
-            material = VoxelMaterial(material, texture or "white_concrete", light)
-        key = (material.color, material.texture, material.light)
+            material = VoxelMaterial(material, texture or "white_concrete", light, item)
+        key = (material.color, material.texture, material.light, material.item)
         if key in self._material_lookup:
             return self._material_lookup[key]
         if len(self.materials) >= MAX_MATERIALS:
@@ -124,9 +134,10 @@ class VoxelObject:
         self._material_lookup[key] = index
         return index
 
-    def material_index(self, color: Sequence[int], texture: str, light: int = 0) -> int:
-        """Índice do material (cor, textura, luz), criando-o se necessário."""
-        return self.add_material(VoxelMaterial(_colour(color), texture, light))
+    def material_index(self, color: Sequence[int], texture: str, light: int = 0,
+                       item: str = "") -> int:
+        """Índice do material (cor, textura, luz e item), criando-o se necessário."""
+        return self.add_material(VoxelMaterial(_colour(color), texture, light, item))
 
     def material(self, index: int) -> VoxelMaterial:
         if not 0 <= int(index) < len(self.materials):

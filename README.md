@@ -274,7 +274,10 @@ clicáveis para as ferramentas e ações principais. A biblioteca inclui
 **lampada_end_rod**, **fogueira**, **vela** e **cogumelo_luminoso** em
 `assets/objects/` (gerados por `scripts/make_light_objects.py`); escolher uma
 textura de luz (lanterna, tocha, glowstone...) já liga a emissão do material e
-`L` alterna manualmente (0–15). Esses voxels alimentam até 8 luzes pontuais no
+`L` alterna manualmente (0–15). A aba **Itens** (`I`) tem os blocos que não são
+cubo cheio — laje, degrau, cerca, muro, alçapão, porta, tocha, lanterna, vaso,
+bigorna, bolo, escada de mão e plantas — com a forma do `block_shapes.py` do
+mundo; o objeto exportado vira o bloco de verdade no `/schem`. Esses voxels alimentam até 8 luzes pontuais no
 shader do editor e no mapa jogável. `F10` (ou o botão
 **Menu**) pede confirmação para salvar o mapa e voltar ao menu; `Shift+F10` volta
 sem salvar. Assim o fluxo menu → editor → menu → nova aventura funciona na mesma

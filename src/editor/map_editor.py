@@ -22,12 +22,13 @@ from PIL import Image
 
 from src.camera import IsometricCamera
 from src.core.paths import RESOURCE_ROOT, saves_path
-from src.editor.editor_hud import EditorHud
+from src.editor.editor_hud import TABS, EditorHud
 from src.editor.export_dialog import ExportDialog
 from src.editor.lighting import apply_lights, collect_lights
 from src.editor.map_project import MapProject, PlacedObject
 from src.editor.material_atlas import MaterialAtlas
 from src.editor.object_mesher import ObjectMeshData, build_mesh_data
+from src.editor.items import ITEMS, label_for
 from src.editor.object_names import EXPORT_OBJECTS, object_library_paths, slugify
 from src.editor.platform import PlatformRenderer
 from src.editor.selection import SelectionBoxRenderer
@@ -143,6 +144,8 @@ class MapEditor:
         self.recent_colours: list[tuple[int, int, int]] = []
         self.active_tab = "colors"
         self.texture_index = 0
+        self.item_index = 0
+        self.current_item = ""        # bloco parcial do Minecraft (laje, tocha, planta); vazio = cubo
         self.texture_filter = "Todas"
         self.texture_search = ""
         self.search_mode = False
@@ -156,8 +159,14 @@ class MapEditor:
             tile = self.atlas.atlas_image.crop((
                 column * self.atlas.TILE_SIZE, row * self.atlas.TILE_SIZE,
                 (column + 1) * self.atlas.TILE_SIZE, (row + 1) * self.atlas.TILE_SIZE,
-            )).resize((48, 48), Image.Resampling.NEAREST).convert("RGBA")
+            )).resize((38, 38), Image.Resampling.NEAREST).convert("RGBA")
             self.texture_thumbs.append((name, tile))
+        thumbs = dict(self.texture_thumbs)
+        self.item_thumbs: list[tuple[int, str, Image.Image]] = [
+            (index, item.label,
+             thumbs.get(item.texture) or thumbs.get("white_concrete") or self.texture_thumbs[0][1])
+            for index, item in enumerate(ITEMS)
+        ]
         self.brush_size = 1
         self.grid_spacing = 1
         self.cursor: tuple[int, int, int] | None = None
@@ -247,7 +256,7 @@ class MapEditor:
         camera.ortho_size = max(width, depth, height * 1.1) * 0.95
 
     def current_material(self) -> VoxelMaterial:
-        return VoxelMaterial(self.colour, self.texture, self.current_light)
+        return VoxelMaterial(self.colour, self.texture, self.current_light, self.current_item)
 
     # ------------------------------------------------------------------
     # Histórico
@@ -621,12 +630,39 @@ class MapEditor:
         if not 0 <= int(index) < len(self.atlas.tile_names):
             return False
         self.texture_index = int(index)
+        self.current_item = ""       # escolher textura na aba Texturas volta ao cubo cheio
         self.active_tab = "textures"
         self._cursor_preview_dirty = True
         level = self._sync_light_with_texture()
         self.status = f"Textura: {self.texture}." + (f" Luz: {level}." if level else "")
         self._update_hud()
         return True
+
+    def select_item(self, index: int) -> bool:
+        """Escolhe um item da aba Itens: a forma vem do bloco do Minecraft do catálogo."""
+        if not 0 <= int(index) < len(ITEMS):
+            return False
+        item = ITEMS[int(index)]
+        if self.current_item == item.block:
+            # clicar no item já escolhido desfaz: volta ao cubo cheio com a textura atual
+            return self.select_texture(self.texture_index)
+        self.item_index = int(index)
+        self.current_item = item.block
+        self.current_light = item.light
+        if item.texture in self.atlas.tile_names:
+            self.texture_index = self.atlas.tile_names.index(item.texture)
+        self.active_tab = "items"
+        self._cursor_preview_dirty = True
+        self.status = f"Item: {item.label}." + (f" Luz: {self.current_light}." if self.current_light else "")
+        self._update_hud()
+        return True
+
+    def item_entries(self) -> list[tuple[int, str, Image.Image]]:
+        """Os cartões da aba Itens: (índice, rótulo, miniatura da textura)."""
+        return list(self.item_thumbs)
+
+    def item_name(self) -> str:
+        return label_for(self.current_item) or "cubo cheio"
 
     def texture_entries(self) -> list[tuple[int, str, Image.Image]]:
         entries = []
@@ -690,8 +726,13 @@ class MapEditor:
             return False
         self._set_custom_rgb(material.color)
         self.current_light = material.light
+        self.current_item = material.item
         if material.texture in self.atlas.tile_names:
             self.texture_index = self.atlas.tile_names.index(material.texture)
+        for index, item in enumerate(ITEMS):
+            if item.block == material.item:
+                self.item_index = index
+                break
         self.active_tab = "colors"
         self.status = f"Conta-gotas: {material.texture} + #{material.color[0]:02x}{material.color[1]:02x}{material.color[2]:02x}."
         self._update_hud()
@@ -780,10 +821,16 @@ class MapEditor:
                             if texture_filter is not None:
                                 self.select_texture_filter(texture_filter)
                                 return True
-                            texture = self.hud.hit_texture(local_x, local_y)
-                            if texture is not None:
-                                self.select_texture(texture)
-                                return True
+                            if self.active_tab == "items":
+                                item = self.hud.hit_item(local_x, local_y)
+                                if item is not None:
+                                    self.select_item(item)
+                                    return True
+                            else:
+                                texture = self.hud.hit_texture(local_x, local_y)
+                                if texture is not None:
+                                    self.select_texture(texture)
+                                    return True
                     return True
             if button == glfw.MOUSE_BUTTON_RIGHT:
                 for target in (self.hit_block, self.cursor):
@@ -902,6 +949,8 @@ class MapEditor:
             self.active_tab = "colors"
         elif action == "tab:textures":
             self.active_tab = "textures"
+        elif action == "tab:items":
+            self.active_tab = "items"
         self._update_hud()
 
     def handle_char(self, codepoint: int) -> bool:
@@ -1148,8 +1197,15 @@ class MapEditor:
             step = -1 if shift else 1
             return self.select_texture((self.texture_index + step) % len(self.atlas.tile_names))
         if key == glfw.KEY_K and not control:
-            self.active_tab = "textures" if self.active_tab == "colors" else "colors"
-            self.status = "Aba: " + ("Texturas." if self.active_tab == "textures" else "Cores.")
+            tabs = [tab for tab, _ in TABS]
+            step = -1 if shift else 1
+            self.active_tab = tabs[(tabs.index(self.active_tab) + step) % len(tabs)] if self.active_tab in tabs else tabs[0]
+            self.status = f"Aba: {dict(TABS).get(self.active_tab, 'Cores').capitalize()}."
+            self._update_hud()
+            return True
+        if key == glfw.KEY_I and not control:
+            self.active_tab = "items"
+            self.status = f"Aba: Itens ({len(ITEMS)} blocos que não são cubo cheio)."
             self._update_hud()
             return True
         if key == glfw.KEY_R and not control:
@@ -1440,6 +1496,9 @@ class MapEditor:
                                favourites=self.favourite_textures, hover_texture=self.hover_texture,
                                texture_name=self.texture, grid_size=self.grid_size,
                                grid_spacing=self.grid_spacing,
+                               items=self.item_entries(),
+                               item_index=self.item_index if self.current_item else -1,
+                               item_name=self.item_name(),
                                light_enabled=bool(self.current_light), library_mode=True)
             return
         display_name = self.selected.name if self.selected is not None else self.object_name
@@ -1466,6 +1525,9 @@ class MapEditor:
                            favourites=self.favourite_textures, hover_texture=self.hover_texture,
                            texture_name=self.texture, grid_size=self.grid_size,
                            grid_spacing=self.grid_spacing,
+                           items=self.item_entries(),
+                           item_index=self.item_index if self.current_item else -1,
+                           item_name=self.item_name(),
                            light_enabled=bool(self.current_light))
 
     def _common_shader(self, shader, projection: np.ndarray, view: np.ndarray, model: np.ndarray) -> None:

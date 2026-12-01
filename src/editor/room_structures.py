@@ -28,7 +28,10 @@ def object_schematic(obj: VoxelObject, name: str = "objeto") -> Schematic:
     lights = np.zeros((sy, sz, sx), dtype=np.uint8)
     cells = np.argwhere(obj.blocks != EMPTY)            # (n, 3): x, y, z
     if len(cells):
-        names = np.array([f"minecraft:{material.texture}" for material in obj.materials], dtype=object)
+        # O item manda no nome: uma laje vira ``minecraft:oak_slab`` e o mundo desenha
+        # a forma dela; sem item, o cubo usa a textura como antes.
+        names = np.array([f"minecraft:{material.item or material.texture}"
+                          for material in obj.materials], dtype=object)
         colours = np.array([[c / 255.0 for c in material.color] for material in obj.materials], dtype=np.float32)
         index = obj.blocks[cells[:, 0], cells[:, 1], cells[:, 2]].astype(np.int64)
         x, y, z = cells[:, 0], cells[:, 1], cells[:, 2]

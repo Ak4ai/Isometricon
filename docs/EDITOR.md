@@ -68,7 +68,9 @@ e a moldura/área de desenho acompanham a resolução.
 | Trocar ferramenta (construir → pintar → carimbar → selecionar) | `Tab` / `Shift+Tab` |
 | Escolher cor na roda HSV | clique na roda; barra abaixo ajusta o brilho |
 | Escolher cor na paleta/recentes | clique no quadradinho |
-| Alternar abas Cores/Texturas | clique nas abas ou `K` |
+| Alternar abas Cores/Texturas/Itens | clique nas abas ou `K` |
+| Abrir a aba Itens (blocos que não são cubo cheio) | `I` |
+| Escolher um item (laje, degrau, tocha, planta...) | clique no cartão; clique de novo volta ao cubo |
 | Escolher textura pela grade | clique na miniatura |
 | Filtrar texturas | Todas / Luz / Pedra / Madeira / Concreto / Natureza / Favoritas |
 | Buscar textura | `S` ou clique no campo Buscar |
@@ -116,7 +118,9 @@ Pintar, Carimbar e Selecionar continuam usando o botão esquerdo.
 1. **Criar** o objeto/mapa no volume padrão (16×16×16). `F7`/`F6` mudam o volume.
 2. **Material**: use a aba **Cores** (roda HSV, paleta de 16 cores, recentes ou
    `C`/`H`) e a aba **Texturas** (grade de miniaturas reais, ou `X`); a combinação
-   é o material do voxel. Cada voxel guarda seu próprio índice de material. A
+   é o material do voxel. A aba **Itens** (`I`) tem os blocos que não são cubo
+   cheio — laje, degrau, cerca, muro, alçapão, porta, tocha, lanterna, vela,
+   vaso, bigorna, bolo, escada de mão e plantas em cruz. Cada voxel guarda seu próprio índice de material. A
    cor atual aparece no quadrado do topo e o nome da textura fica no HUD. A grade
    tem filtros por categoria, busca textual (`S`), favoritos (`F`) e o
    conta-gotas (`Alt`+clique) copia cor e textura de um voxel existente.
@@ -252,6 +256,26 @@ cada voxel gastava uma das oito luzes do shader. Para o editor desenhar cubos,
 as texturas com transparência (tocha, vareta, vela) recebem no atlas a cor média
 do desenho no fundo, em vez dos riscos brancos do PNG.
 
+## 🧱 Itens: blocos que não são cubo cheio
+
+A aba **Itens** (`I`) carrega os blocos do Minecraft que o mundo já modela em
+`src/world/block_shapes.py` — o mesmo modelador da vitrine `formas`:
+
+- lajes, degraus, alçapões, cercas, portões, muros e barras;
+- placas de parede, portas, botões e placas de pressão;
+- tocha, tocha de parede, lanterna, corrente e vela (as luminosas já vêm com a
+  luz do bloco, igual à aba Texturas);
+- vaso, bigorna, bolo, escada de mão e plantas em cruz (grama, papoula,
+  dente-de-leão e cogumelo).
+
+O cartão escolhe o bloco inteiro: textura do atlas, forma e luz. Clicar de novo
+no mesmo cartão volta ao cubo cheio; escolher uma textura na aba Texturas também
+volta. Cada item é gravado no material do voxel (`"item"` no JSON) e o objeto
+exportado vira o bloco de verdade no mundo (`minecraft:oak_slab`,
+`minecraft:torch`...), então a laje carimbada aqui aparece como laje no
+`/schem`. As plantas e as barras usam o alpha da textura (o shader descarta o
+que é transparente); tocha, lanterna e vela continuam em cubo sólido.
+
 ## 🏗️ Arquitetura
 
 | Arquivo | Papel |
@@ -259,7 +283,8 @@ do desenho no fundo, em vez dos riscos brancos do PNG.
 | `src/editor/voxel_object.py` | grade, paleta de materiais, rotação, colagem, JSON |
 | `src/editor/map_project.py` | volume base + `PlacedObject` (posição/rotação), JSON do mapa |
 | `src/editor/map_world.py` | mapa estático jogável (`--terrain --map`), colisão |
-| `src/editor/material_atlas.py` | atlas 4×4 de texturas de bloco e UVs |
+| `src/editor/material_atlas.py` | atlas 8×6 de texturas de bloco e UVs |
+| `src/editor/items.py` | catálogo dos itens (blocos parciais do Minecraft) |
 | `src/editor/object_mesher.py` | malha com face culling, cor e textura por voxel |
 | `src/editor/platform.py` | plataforma em um draw, com shader próprio |
 | `src/editor/selection.py` | caixa delimitadora do objeto selecionado |
