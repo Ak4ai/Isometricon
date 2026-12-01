@@ -252,6 +252,7 @@ def run_editor_session(window, shader, map_path: str | None = None,
     # --tutorial[=N] ou o botão "Tutorial do editor" do menu: visita guiada sobre
     # a cena de demonstração
     tutorial_arg = next((a for a in sys.argv[1:] if a == "--tutorial" or a.startswith("--tutorial=")), None)
+    auto_arg = next((a for a in sys.argv[1:] if a == "--tutorial-auto" or a.startswith("--tutorial-auto=")), None)
     if tutorial or tutorial_arg is not None:
         tutorial_step = 0
         if tutorial_arg is not None and "=" in tutorial_arg:
@@ -259,7 +260,15 @@ def run_editor_session(window, shader, map_path: str | None = None,
                 tutorial_step = max(0, int(tutorial_arg.split("=", 1)[1]) - 1)
             except ValueError:
                 tutorial_step = 0
-        editor.start_tutorial(tutorial_step, force_demo=True)
+        auto_advance = 0.0
+        if auto_arg is not None:
+            auto_advance = 45.0           # padrão de palco: 45 s por passo
+            if "=" in auto_arg:
+                try:
+                    auto_advance = max(5.0, float(auto_arg.split("=", 1)[1]))
+                except ValueError:
+                    auto_advance = 45.0
+        editor.start_tutorial(tutorial_step, force_demo=True, auto_advance=auto_advance)
     pan = {"active": False, "last": None}
     frame_index = 0
     # Automação de conferência: o mesmo roteiro de --mouse/--keys usado no
@@ -337,6 +346,7 @@ def run_editor_session(window, shader, map_path: str | None = None,
                 on_key(key_code, 0, glfw.PRESS, 0)
                 on_key(key_code, 0, glfw.RELEASE, 0)
             camera.update(dt)
+            editor.update(dt)          # partículas, tutorial e animações usam o dt real
             hud_width, hud_height = window.get_window_size()
             if hud_width <= 0 or hud_height <= 0:
                 glfw.wait_events_timeout(0.1)

@@ -1034,14 +1034,15 @@ class MapEditor:
         if wheel is not None:
             self._wheel_click(*wheel)
 
-    def start_tutorial(self, index: int = 0, force_demo: bool = False) -> None:
+    def start_tutorial(self, index: int = 0, force_demo: bool = False,
+                       auto_advance: float = 0.0) -> None:
         """Abre a visita guiada; carrega a cena de demonstração se o mapa estiver vazio."""
         if self.tutorial_quad is None and self.create_gl:
             from src.rendering.hud_quad import HudQuad
             self.tutorial_quad = HudQuad()
         if force_demo or self.project.voxel_count <= 16:
             self.load_project(build_demo_project(), "Cena do tutorial montada.")
-        self.tutorial = Tutorial(start=index)
+        self.tutorial = Tutorial(start=index, auto_advance=auto_advance)
         self.tutorial.apply(self, self.camera)
         self.status = "Tutorial: ← → navegam, F1/Esc saem."
         self._update_hud()

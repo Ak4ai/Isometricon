@@ -15,25 +15,50 @@ from src.editor.tutorial import STEPS, Tutorial, TutorialStep, build_demo_projec
 from src.editor.voxel_object import VoxelMaterial, VoxelObject
 from src.math import vec3
 
-COURSE_TOPICS = (
-    "Pipeline gráfico", "Primitivas gráficas", "Cores e texturas",
-    "Transformações — translação", "Transformações — escala", "Transformações — rotação",
-    "Projeções", "Curvas", "Superfícies", "Iluminação", "Sombras", "Emissão",
-    "Sistema de partículas",
+CRITERIA = (
+    "Criatividade", "Primitivas gráficas", "Cores", "Translação", "Escala", "Rotação",
+    "Projeções", "Curvas", "Superfícies", "Iluminação", "Sombra", "Brilho",
+    "Sistema de Partículas", "Conteúdo extra",
 )
 
 
-def test_tutorial_covers_the_course_topics():
-    """Um passo por tópico da matéria, na ordem do pipeline; nada de pesos de avaliação."""
+def test_tutorial_covers_every_criterion():
+    """A tabela de quesitos continua sendo a espinha do tutorial (sem pesos)."""
     topics = [step.topic for step in STEPS]
-    for topic in COURSE_TOPICS:
-        assert topic in topics, topic
-    # a ordem segue a aula: primitivas antes de transformações, projeção, curvas...
-    assert topics.index("Primitivas gráficas") < topics.index("Transformações — translação")
-    assert topics.index("Transformações — rotação") < topics.index("Projeções")
-    assert topics.index("Projeções") < topics.index("Curvas") < topics.index("Superfícies")
-    assert topics.index("Superfícies") < topics.index("Iluminação") < topics.index("Sombras")
-    assert topics.index("Sombras") < topics.index("Sistema de partículas")
+    assert tuple(topics) == CRITERIA
+    for step in STEPS[:-1]:
+        assert step.lecture and step.lecture != "—", step.key   # cada card aponta a aula
+
+
+def test_tutorial_cards_reference_the_lectures():
+    lectures = {step.topic: step.lecture for step in STEPS}
+    assert lectures["Primitivas gráficas"] == "03–05"
+    assert lectures["Cores"] == "06–07"
+    assert lectures["Translação"] == "09"
+    assert lectures["Escala"] == "10"
+    assert lectures["Rotação"] == "11–12"
+    assert "18" in lectures["Projeções"]
+    assert lectures["Curvas"] == "21"
+    assert lectures["Superfícies"] == "22"
+    assert lectures["Iluminação"] == "26"
+    assert lectures["Sombra"] == "26"
+    assert lectures["Brilho"] == "26"
+    assert lectures["Sistema de Partículas"] == "25"
+
+
+def test_tutorial_auto_advance_moves_and_stops_at_the_end():
+    editor = _editor()
+    editor.load_project(build_demo_project(), "demo")
+    tutorial = Tutorial(start=0, auto_advance=0.5)
+    tutorial.update(0.6, editor, editor.camera)
+    assert tutorial.index == 1
+    tutorial.update(0.6, editor, editor.camera)
+    assert tutorial.index == 2
+    # no último passo o auto-avanço para (o cartão fica na tela)
+    tutorial.last()
+    tutorial.update(0.6, editor, editor.camera)
+    assert tutorial.index == len(STEPS) - 1
+    assert tutorial.auto_advance == 0.0
 
 
 def test_tutorial_has_no_grading_weights():
