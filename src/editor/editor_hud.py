@@ -30,7 +30,7 @@ ACTIONS = (
     ("library", "Objeto"), ("undo", "Undo"), ("redo", "Redo"),
     ("grid", "Grade"), ("base", "Base"), ("menu", "Menu"),
 )
-TABS = (("colors", "Cores"), ("textures", "Texturas"))
+TABS = (("colors", "Cores"), ("textures", "Texturas"), ("items", "Itens"))
 MIN_UI_SCALE = 0.45
 
 def fit_panel_scale(window_width: int, window_height: int,
@@ -58,6 +58,7 @@ class EditorHud:
         self._buttons: dict[str, tuple[int, int, int, int]] = {}
         self._colour_boxes: dict[int, tuple[int, int, int, int]] = {}
         self._texture_boxes: dict[int, tuple[int, int, int, int]] = {}
+        self._item_boxes: dict[int, tuple[int, int, int, int]] = {}
         self._filter_boxes: dict[str, tuple[int, int, int, int]] = {}
         self._recent_boxes: dict[int, tuple[int, int, int, int]] = {}
         self._search_box: tuple[int, int, int, int] | None = None
@@ -95,6 +96,9 @@ class EditorHud:
                   custom_colour: tuple[int, int, int] | None = None,
                   textures: Iterable[tuple[int, str, Image.Image]] = (),
                   texture_index: int = 0,
+                  items: Iterable[tuple[int, str, Image.Image]] = (),
+                  item_index: int = 0,
+                  item_name: str = "",
                   active_tab: str = "colors",
                   recent_colours: Iterable[tuple[int, int, int]] = (),
                   hsv: tuple[float, float, float] = (0.0, 0.0, 1.0),
@@ -115,9 +119,11 @@ class EditorHud:
         filters = tuple(filters)
         recent = tuple(recent_colours)
         texture_names = tuple((texture_id, name) for texture_id, name, _ in textures)
+        item_entries = tuple((item_id, label) for item_id, label, _ in items)
         favourites = tuple(sorted(favourites))
         key = (title, rows, swatch, active_tool, palette, colour_index, custom_colour,
-               texture_names, texture_index, active_tab, recent, filters, active_filter,
+               texture_names, texture_index, item_entries, item_index, item_name,
+               active_tab, recent, filters, active_filter,
                texture_search, search_mode, favourites, hover_texture, texture_name,
                grid_size, grid_spacing, light_enabled, library_mode,
                (round(hsv[0] * 360), round(hsv[1] * 100), round(hsv[2] * 100)))
@@ -179,6 +185,7 @@ class EditorHud:
 
         self._colour_boxes = {}
         self._texture_boxes = {}
+        self._item_boxes = {}
         self._filter_boxes = {}
         self._recent_boxes = {}
         self._search_box = None
@@ -191,11 +198,12 @@ class EditorHud:
         elif active_tab == "textures":
             for position, (texture_id, name, thumb) in enumerate(textures):
                 column, row = position % 8, position // 8
-                box = (16 + column * 58, 560 + row * 56,
-                       16 + column * 58 + 52, 560 + row * 56 + 52)
+                # 8 x 6 tiles (48): 38 px cada, para as 43 texturas caberem acima do rodapé
+                box = (16 + column * 56, 556 + row * 41,
+                       16 + column * 56 + 38, 556 + row * 41 + 38)
                 self._texture_boxes[texture_id] = box
-                if thumb.size != (52 * RENDER_SCALE, 52 * RENDER_SCALE):
-                    thumb = thumb.resize((52 * RENDER_SCALE, 52 * RENDER_SCALE), Image.Resampling.NEAREST)
+                if thumb.size != (38 * RENDER_SCALE, 38 * RENDER_SCALE):
+                    thumb = thumb.resize((38 * RENDER_SCALE, 38 * RENDER_SCALE), Image.Resampling.NEAREST)
                 image.paste(thumb.convert("RGBA"), (box[0] * RENDER_SCALE, box[1] * RENDER_SCALE))
                 active = texture_id == texture_index
                 draw.rounded_rectangle(box, radius=3,
@@ -217,15 +225,24 @@ class EditorHud:
                 box = (14 + index * 67, 530, 14 + index * 67 + 63, 552)
                 self._filter_boxes[label] = box
                 self._button(draw, box, label, label == active_filter, small_font)
-            if not textures:
-                draw.text((16, 792), "Nenhuma textura neste filtro.", font=small_font,
-                          fill=(245, 120, 100, 255))
-            elif hover_texture:
-                draw.text((16, 792), f"Sobre: {hover_texture}", font=small_font,
-                          fill=(240, 205, 140, 255))
-            else:
-                draw.text((16, 792), f"Textura: {texture_name}", font=small_font,
-                          fill=(190, 202, 218, 255))
+        elif active_tab == "items":
+            for position, (item_id, label, icon) in enumerate(items):
+                column, row = position % 4, position // 4
+                box = (10 + column * 120, 500 + row * 38,
+                       10 + column * 120 + 116, 500 + row * 38 + 34)
+                self._item_boxes[item_id] = box
+                active = item_id == item_index
+                draw.rounded_rectangle(box, radius=4,
+                                       fill=(196, 150, 45, 255) if active else (32, 41, 54, 255),
+                                       outline=(240, 205, 120, 255) if active else (80, 95, 115, 255),
+                                       width=1)
+                side = 28 * RENDER_SCALE
+                if icon.size != (side, side):
+                    icon = icon.resize((side, side), Image.Resampling.NEAREST)
+                image.paste(icon.convert("RGBA"),
+                            ((box[0] + 3) * RENDER_SCALE, (box[1] + 3) * RENDER_SCALE))
+                draw.text((box[0] + 34, box[1] + 10), label, font=small_font,
+                          fill=(20, 24, 30, 255) if active else (210, 218, 228, 255))
         else:
             if swatch is not None:
                 wheel = wheel_image(WHEEL_SIZE * RENDER_SCALE)
@@ -267,9 +284,16 @@ class EditorHud:
             draw.rounded_rectangle((PANEL_WIDTH - 64, 606, PANEL_WIDTH - 18, 632), radius=3,
                                    fill=(*current, 255), outline=(255, 255, 255, 200), width=1)
 
-        draw.text((16, 808),
-                  "F2 exportar  F3 objeto  F5 salvar  F9 carregar  Ctrl+Z desfazer",
-                  font=small_font, fill=(150, 160, 175, 255))
+        if not library_mode and active_tab == "items":
+            footer = f"Item: {item_name} — clique aplica  (R gira o objeto)"
+            footer_colour = (240, 205, 140, 255)
+        elif not library_mode and active_tab == "textures":
+            footer = f"Textura: {hover_texture or texture_name}"
+            footer_colour = (240, 205, 140, 255) if hover_texture else (190, 202, 218, 255)
+        else:
+            footer = "F2 exportar  F3 objeto  F5 salvar  F9 carregar  Ctrl+Z desfazer"
+            footer_colour = (150, 160, 175, 255)
+        draw.text((16, 808), footer, font=small_font, fill=footer_colour)
         draw.text((16, 824),
                   "Esq: ferramenta / Construir apaga  Dir: construir  F10: menu",
                   font=small_font, fill=(150, 160, 175, 255))
@@ -284,6 +308,12 @@ class EditorHud:
 
     def hit_colour(self, x: float, y: float) -> int | None:
         for index, (x0, y0, x1, y1) in self._colour_boxes.items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return index
+        return None
+
+    def hit_item(self, x: float, y: float) -> int | None:
+        for index, (x0, y0, x1, y1) in self._item_boxes.items():
             if x0 <= x <= x1 and y0 <= y <= y1:
                 return index
         return None

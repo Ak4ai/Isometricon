@@ -1,4 +1,4 @@
-"""Atlas de materiais do editor: 32 tiles 16x16 em uma textura 8x4.
+"""Atlas de materiais do editor: 48 tiles 16x16 em uma textura 8x6.
 
 O terreno usa o atlas fixo de ``src.rendering.atlas``; o editor aceita uma
 paleta de texturas por voxel, então tem o seu próprio atlas, montado a partir
@@ -57,15 +57,33 @@ TILE_NAMES = (
     "quartz_block_side",
     "deepslate_tiles",
     "hay_block_side",
+    # itens (blocos que não são cubo cheio: ver src/editor/items.py)
+    "short_grass",
+    "poppy",
+    "dandelion",
+    "red_mushroom",
+    "ladder",
+    "iron_bars",
+    "chain",
+    "white_wool",
+    "flower_pot",
+    "anvil",
+    "cake_side",
 )
 
 
+# Texturas de luz que o editor desenha em cubo: o fundo transparente do PNG viraria
+# risco branco na face, então ele recebe a cor média do desenho. As demais (plantas,
+# barras, escada de mão) mantêm o alpha — o shader descarta o que é transparente.
+FLATTEN_TEXTURES = frozenset({"lantern", "soul_lantern", "torch", "soul_torch", "end_rod", "candle_lit"})
+
+
 class MaterialAtlas:
-    """Atlas 8x4 de tiles de 16x16, com consulta de UV por nome de textura."""
+    """Atlas 8x6 de tiles de 16x16, com consulta de UV por nome de textura."""
 
     TILE_SIZE = 16
     GRID_COLS = 8
-    GRID_ROWS = 4
+    GRID_ROWS = 6
 
     def __init__(self, textures_dir: Optional[str] = None, create_gl: bool = False) -> None:
         self.textures_dir = textures_dir or DEFAULT_TEXTURES_DIR
@@ -87,7 +105,7 @@ class MaterialAtlas:
                 tile = Image.open(path).convert("RGBA")
                 if tile.size != (self.TILE_SIZE, self.TILE_SIZE):
                     tile = tile.resize((self.TILE_SIZE, self.TILE_SIZE), Image.Resampling.NEAREST)
-                tile = self._flatten(tile)
+                tile = self._flatten(name, tile)
             else:
                 tile = self._checker()
             atlas.paste(tile, (column * self.TILE_SIZE, row * self.TILE_SIZE))
@@ -102,13 +120,15 @@ class MaterialAtlas:
         return atlas
 
     @staticmethod
-    def _flatten(tile: Image.Image) -> Image.Image:
+    def _flatten(name: str, tile: Image.Image) -> Image.Image:
         """Fecha os buracos das texturas que não são cubo cheio (tocha, vareta, vela).
 
         O editor desenha **um cubo por voxel**, então o fundo transparente da
         tocha aparecia como riscos brancos flutuando na face. O fundo recebe a
         cor média do próprio desenho — o cubo fica sólido e com a cara do bloco.
         """
+        if name not in FLATTEN_TEXTURES:
+            return tile  # planta, barras, escada: o shader descarta o alpha e a forma aparece
         alpha = tile.getchannel("A")
         if alpha.getextrema()[0] == 255:
             return tile
