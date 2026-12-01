@@ -273,8 +273,31 @@ no mesmo cartão volta ao cubo cheio; escolher uma textura na aba Texturas tamb�
 volta. Cada item é gravado no material do voxel (`"item"` no JSON) e o objeto
 exportado vira o bloco de verdade no mundo (`minecraft:oak_slab`,
 `minecraft:torch`...), então a laje carimbada aqui aparece como laje no
-`/schem`. As plantas e as barras usam o alpha da textura (o shader descarta o
-que é transparente); tocha, lanterna e vela continuam em cubo sólido.
+`/schem`.
+
+### Como o item é desenhado (fidelidade ao mundo)
+
+O editor reaproveita o modelador do mundo, mas com três cuidados de textura:
+
+- **posição**: `box_face_quad`/`quad_vertices` recebem o canto mínimo da célula
+  `(x, y, z)` — a forma tem de ocupar a própria célula, sem meia célula de
+  deslocamento;
+- **V invertido**: o atlas do editor sobe para a GPU espelhado (`FLIP_TOP_BOTTOM`,
+  convenção dos cubos), enquanto as funções de forma usam a convenção do mundo
+  (V de baixo para cima). Por isso o retângulo do tile é espelhado em V nas
+  formas (`_shape_rect`); sem isso a laje lia a metade de cima do sprite (a
+  lateral do bolo pegava a parte transparente do `cake_side`);
+- **textura por face**: `sandstone_*` e `cake_*` usam topo/base próprios, a porta
+  usa a textura que a peça pede (`oak_door_bottom`) e o alçapão usa
+  `oak_trapdoor` — a mesma resolução que o `SchematicAtlas` faz por nome de
+  bloco;
+- **animação**: texturas animadas (lanterna, lanterna do mar, fogueira) são tiras
+  verticais; o atlas fica com o primeiro quadro, como no atlas do mundo;
+- **alpha**: plantas, barras e escada de mão mantêm o alpha (o shader descarta o
+  transparente). Tocha, lanterna e vela têm duas variantes no atlas: a achatada
+  (para usar em cubo) e a `_sprite`, com alpha, que os itens usam;
+- **luz**: material luminoso recebe a cor quente do bloco (`light_blocks`) como
+  no mundo, em vez de estourar para branco em cima da cor do material.
 
 ## 🏗️ Arquitetura
 

@@ -1,4 +1,4 @@
-"""Atlas de materiais do editor: 48 tiles 16x16 em uma textura 8x6.
+"""Atlas de materiais do editor: 56 tiles 16x16 em uma textura 8x7.
 
 O terreno usa o atlas fixo de ``src.rendering.atlas``; o editor aceita uma
 paleta de texturas por voxel, então tem o seu próprio atlas, montado a partir
@@ -69,7 +69,26 @@ TILE_NAMES = (
     "flower_pot",
     "anvil",
     "cake_side",
+    # texturas por face (topo/base) e peças que o mundo usa nos itens
+    "sandstone_top",
+    "sandstone_bottom",
+    "cake_top",
+    "cake_bottom",
+    "oak_trapdoor",
+    "oak_door_bottom",
+    # as mesmas texturas com o alpha original, usadas pelos ITENS (o shader descarta
+    # o transparente). As versões sem sufixo continuam achatadas para os cubos.
+    "lantern_sprite",
+    "torch_sprite",
+    "candle_sprite",
 )
+
+# Tile do atlas -> PNG de origem (as variantes "_sprite" usam o PNG do bloco).
+SOURCE_TEXTURES = {
+    "lantern_sprite": "lantern",
+    "torch_sprite": "torch",
+    "candle_sprite": "candle_lit",
+}
 
 
 # Texturas de luz que o editor desenha em cubo: o fundo transparente do PNG viraria
@@ -83,7 +102,7 @@ class MaterialAtlas:
 
     TILE_SIZE = 16
     GRID_COLS = 8
-    GRID_ROWS = 6
+    GRID_ROWS = 7
 
     def __init__(self, textures_dir: Optional[str] = None, create_gl: bool = False) -> None:
         self.textures_dir = textures_dir or DEFAULT_TEXTURES_DIR
@@ -100,9 +119,14 @@ class MaterialAtlas:
         atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         for index, name in enumerate(self.tile_names):
             column, row = index % self.GRID_COLS, index // self.GRID_COLS
-            path = os.path.join(self.textures_dir, f"{name}.png")
+            path = os.path.join(self.textures_dir, f"{SOURCE_TEXTURES.get(name, name)}.png")
             if os.path.exists(path):
                 tile = Image.open(path).convert("RGBA")
+                # Texturas animadas (lanterna, lanterna do mar, fogueira...) são tiras
+                # verticais de quadros: fica o primeiro, igual ao atlas do mundo. Sem
+                # isso a tira inteira era esmagada num tile e a textura saía borrada.
+                if tile.height > tile.width and tile.height % tile.width == 0:
+                    tile = tile.crop((0, 0, tile.width, tile.width))
                 if tile.size != (self.TILE_SIZE, self.TILE_SIZE):
                     tile = tile.resize((self.TILE_SIZE, self.TILE_SIZE), Image.Resampling.NEAREST)
                 tile = self._flatten(name, tile)

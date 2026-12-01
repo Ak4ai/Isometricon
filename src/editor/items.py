@@ -47,21 +47,21 @@ ITEMS: Tuple[Item, ...] = (
     Item("oak_stairs[facing=east]", "Degrau carvalho", "oak_planks"),
     Item("cobblestone_stairs[facing=east]", "Degrau pedregulho", "cobblestone"),
     Item("sandstone_stairs[facing=east]", "Degrau arenito", "sandstone"),
-    Item("oak_trapdoor[facing=north,half=bottom,open=false]", "Alçapão", "oak_planks"),
+    Item("oak_trapdoor[facing=north,half=bottom,open=false]", "Alçapão", "oak_trapdoor"),
     Item("oak_fence[east=true,west=true]", "Cerca", "oak_planks"),
     Item("oak_fence_gate[facing=north,open=false]", "Portão", "oak_planks"),
     Item("cobblestone_wall[up=true,east=true,west=true]", "Muro pedregulho", "cobblestone"),
     Item("stone_brick_wall[up=true,east=true,west=true]", "Muro tijolo", "stone_bricks"),
     Item("iron_bars[east=true,west=true]", "Barras", "iron_bars"),
     Item("oak_wall_sign[facing=north]", "Placa parede", "oak_planks"),
-    Item("oak_door[facing=north,half=lower,open=false]", "Porta", "oak_planks"),
+    Item("oak_door[facing=north,half=lower,open=false]", "Porta", "oak_door_bottom"),
     Item("oak_button[facing=north]", "Botão", "oak_planks"),
     Item("oak_pressure_plate", "Placa pressão", "oak_planks"),
-    Item("torch", "Tocha", "torch"),
-    Item("wall_torch[facing=north]", "Tocha parede", "torch"),
-    Item("lantern[hanging=false]", "Lanterna", "lantern"),
+    Item("torch", "Tocha", "torch_sprite"),
+    Item("wall_torch[facing=north]", "Tocha parede", "torch_sprite"),
+    Item("lantern[hanging=false]", "Lanterna", "lantern_sprite"),
     Item("chain[axis=y]", "Corrente", "chain"),
-    Item("candle[lit=true]", "Vela", "candle_lit"),
+    Item("candle[lit=true]", "Vela", "candle_sprite"),
     Item("white_carpet", "Tapete", "white_wool"),
     Item("flower_pot", "Vaso", "flower_pot"),
     Item("anvil[facing=north]", "Bigorna", "anvil"),
@@ -72,6 +72,29 @@ ITEMS: Tuple[Item, ...] = (
     Item("dandelion", "Dente-de-leão", "dandelion"),
     Item("red_mushroom", "Cogumelo", "red_mushroom"),
 )
+
+
+# Texturas por face: o ``SchematicAtlas`` do mundo resolve topo/base/lateral pelo
+# nome do bloco (``get_uv``); aqui a mesma resolução fica explícita para o editor
+# desenhar igual à referência. Chave = nome do bloco do item.
+FACE_TEXTURES = {
+    "sandstone_slab": {"top": "sandstone_top", "bottom": "sandstone_bottom"},
+    "sandstone_stairs[facing=east]": {"top": "sandstone_top", "bottom": "sandstone_bottom"},
+    "cake": {"top": "cake_top", "bottom": "cake_bottom"},
+}
+
+
+def texture_for(block: str, face_key: str, fallback: str) -> str:
+    """A textura da face ``face_key`` (top/bottom/north/east/south/west) de um item.
+
+    ``fallback`` é a textura do material; sem regra para o bloco, usa ela.
+    """
+    faces = FACE_TEXTURES.get(block)
+    if not faces:
+        return fallback
+    if face_key in faces:
+        return faces[face_key]
+    return faces.get("side", fallback)
 
 
 def label_for(block: str) -> str:

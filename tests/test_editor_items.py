@@ -2,6 +2,7 @@
 
 import glfw
 import numpy as np
+import pytest
 
 from src.editor.items import ITEMS, label_for
 from src.editor.map_editor import MapEditor
@@ -90,7 +91,7 @@ def test_editor_selects_an_item_and_texture_returns_to_cube(tmp_path):
     torch = next(index for index, item in enumerate(ITEMS) if item.block == "torch")
     assert editor.select_item(torch)
     assert editor.current_light == 12
-    assert editor.texture == "torch"
+    assert editor.texture == "torch_sprite"
 
     assert editor.select_texture(1)
     assert editor.current_item == ""
@@ -131,3 +132,100 @@ def test_items_tab_hitboxes_round_trip():
 def test_label_for_unknown_block_is_empty():
     assert label_for("stone") == ""
     assert label_for(ITEMS[0].block) == ITEMS[0].label
+
+
+def test_item_geometry_stays_inside_its_cell():
+    """A forma do item ocupa a própria célula: nada de meia célula de deslocamento."""
+    for item in ITEMS:
+        obj = VoxelObject((3, 3, 3))
+        obj.set(1, 1, 1, obj.add_material(VoxelMaterial((255, 255, 255), item.texture, item.light, item.block)))
+        vertices = build_mesh_data(obj, _atlas()).vertices
+        for axis in range(3):
+            assert vertices[:, axis].min() >= 1.0 - 1e-6, (item.block, axis)
+            assert vertices[:, axis].max() <= 2.0 + 1e-6, (item.block, axis)
+
+
+def test_animated_texture_uses_the_first_frame(tmp_path):
+    """Lanterna e lanterna do mar são tiras animadas: o atlas fica com o primeiro quadro."""
+    from PIL import Image
+    from src.editor.material_atlas import MaterialAtlas, TILE_NAMES
+
+    textures = tmp_path / "blocks"
+    textures.mkdir()
+    strip = Image.new("RGBA", (16, 48))
+    for index, colour in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)]):
+        strip.paste(Image.new("RGBA", (16, 16), (*colour, 255)), (0, index * 16))
+    strip.save(textures / "sea_lantern.png")  # textura animada e não achatada
+
+    atlas = MaterialAtlas(textures_dir=str(textures))
+    index = TILE_NAMES.index("sea_lantern")
+    column, row = index % atlas.GRID_COLS, index // atlas.GRID_COLS
+    tile = atlas.atlas_image.crop((column * 16, row * 16, column * 16 + 16, row * 16 + 16))
+    assert tile.getpixel((8, 8)) == (255, 0, 0, 255), "o atlas deve pegar o primeiro quadro da tira"
+
+
+def test_item_faces_resolve_the_texture_like_the_world():
+    """Arenito usa topo/base próprios; bolo idem; a porta usa a textura da peça (oak_door_bottom)."""
+    from src.editor.items import texture_for
+
+    assert texture_for("sandstone_slab", "top", "sandstone") == "sandstone_top"
+    assert texture_for("sandstone_slab", "bottom", "sandstone") == "sandstone_bottom"
+    assert texture_for("sandstone_slab", "north", "sandstone") == "sandstone"
+    assert texture_for("cake", "top", "cake_side") == "cake_top"
+    assert texture_for("cake", "bottom", "cake_side") == "cake_bottom"
+    assert texture_for("cake", "east", "cake_side") == "cake_side"
+    assert texture_for("stone_slab", "top", "stone") == "stone"
+
+    door = VoxelObject((3, 3, 3))
+    door.set(1, 1, 1, door.add_material(VoxelMaterial((255, 255, 255), "oak_door_bottom", 0,
+                                                      "oak_door[facing=north,half=lower,open=false]")))
+    vertices = build_mesh_data(door, _atlas()).vertices
+    rect = _atlas().uv_for("oak_door_bottom")
+    assert np.any(np.isclose(vertices[:, 6], rect[0], atol=1e-5))
+    assert np.any(np.isclose(vertices[:, 6], rect[2], atol=1e-5))
+
+
+def test_cake_side_samples_the_opaque_part_of_the_sprite():
+    """Regressão do V invertido: o lado do bolo lia a metade transparente do cake_side.
+
+    O topo do bloco precisa cair na parte branca do sprite e a base na castanha.
+    """
+    from src.editor.material_atlas import MaterialAtlas
+
+    atlas = MaterialAtlas()
+    obj = VoxelObject((3, 3, 3))
+    obj.set(1, 1, 1, obj.add_material(VoxelMaterial((255, 255, 255), "cake_side", 0, "cake")))
+    vertices = build_mesh_data(obj, atlas).vertices.reshape(-1, 4, 11)
+    image = atlas.atlas_image
+    side = next(quad for quad in vertices if quad[0, 5] > 0.9)  # face +z (lateral)
+
+    top_edge = side[side[:, 1] > side[:, 1].mean()][:, 6:8].mean(axis=0)
+    bottom_edge = side[side[:, 1] < side[:, 1].mean()][:, 6:8].mean(axis=0)
+
+    def sample(point):
+        u, v = float(point[0]), float(point[1])
+        x = min(image.width - 1, max(0, int(round(u * image.width))))
+        y = min(image.height - 1, max(0, int(round((1.0 - v) * image.height))))
+        return image.getpixel((x, y))
+
+    # um pouco para dentro da face, longe das bordas do sprite
+    near_top = sample(bottom_edge * 0.25 + top_edge * 0.75)
+    near_bottom = sample(bottom_edge * 0.75 + top_edge * 0.25)
+    assert near_top[3] > 0 and near_bottom[3] > 0, "a lateral do bolo não pode ler o fundo transparente"
+    assert near_top[:3] == pytest.approx((254, 254, 254), abs=6), "em cima é o creme branco"
+    assert near_bottom[:3] == pytest.approx((184, 93, 39), abs=6), "embaixo é a castanha"
+
+
+def test_light_tint_only_boosts_cubes_not_items():
+    """O item mantém a textura; o cubo luminoso ganha o brilho quente (como no mundo)."""
+    from src.editor.object_mesher import _tint
+
+    item = _tint(VoxelMaterial((255, 255, 255), "torch_sprite", 12, "torch"))
+    assert tuple(item) == (1.0, 1.0, 1.0)
+
+    cube = _tint(VoxelMaterial((255, 255, 255), "glowstone", 15))
+    assert cube[0] > cube[2], "cubo luminoso deve puxar para o quente"
+    assert cube[0] <= 2.0
+
+    plain = _tint(VoxelMaterial((255, 255, 255), "stone"))
+    assert tuple(plain) == (1.0, 1.0, 1.0)
