@@ -1,0 +1,45 @@
+{
+ "format": "isometricon-voxel-object",
+ "version": 1,
+ "kind": "object",
+ "name": "vela",
+ "size": [
+  1,
+  2,
+  1
+ ],
+ "materials": [
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "quartz_block_side",
+   "light": 0
+  },
+  {
+   "color": [
+    255,
+    225,
+    170
+   ],
+   "texture": "candle_lit",
+   "light": 8
+  }
+ ],
+ "voxels": [
+  [
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   1,
+   0,
+   1
+  ]
+ ]
+}

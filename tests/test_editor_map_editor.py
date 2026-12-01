@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace
 
 import glfw
@@ -241,7 +242,8 @@ def test_texture_filter_and_eyedropper(tmp_path):
     editor.select_texture_filter("Pedra")
     assert editor.active_tab == "textures"
     names = [name for _, name, _ in editor.texture_entries()]
-    assert names and all(name in ("stone", "cobblestone", "stone_bricks", "sandstone") for name in names)
+    assert names and all(name in ("stone", "cobblestone", "stone_bricks", "sandstone",
+                                            "quartz_block_side", "deepslate_tiles") for name in names)
     material = editor.map.add_material((12, 34, 56), "bricks")
     editor.map.set(2, 0, 3, material)
     editor.hit_block = (2, 0, 3)
@@ -330,3 +332,41 @@ def test_right_click_removes_stamped_object(tmp_path):
     assert not editor.objects
     assert editor.undo()
     assert len(editor.objects) == 1
+
+
+def test_choosing_a_minecraft_light_texture_turns_the_material_emissive(tmp_path):
+    editor = _editor(tmp_path)
+    names = editor.atlas.tile_names
+    assert editor.select_texture(names.index("lantern"))
+    assert editor.current_light == 12
+    assert editor.current_material().light == 12
+    assert editor.select_texture(names.index("glowstone"))
+    assert editor.current_light == 15
+    assert editor.select_texture(names.index("stone"))
+    assert editor.current_light == 0
+
+
+def test_x_cycles_textures_and_keeps_the_light_in_sync(tmp_path):
+    editor = _editor(tmp_path)
+    names = editor.atlas.tile_names
+    editor.select_texture(names.index("lantern") - 1)
+    assert editor.current_light == 0
+    assert editor.handle_key(glfw.KEY_X, glfw.PRESS, 0)
+    assert editor.texture == "lantern"
+    assert editor.current_light == 12
+
+
+def test_light_filter_shows_only_emissive_textures(tmp_path):
+    editor = _editor(tmp_path)
+    editor.select_texture_filter("Luz")
+    names = [name for _, name, _ in editor.texture_entries()]
+    assert "lantern" in names and "glowstone" in names and "campfire_log_lit" in names
+    assert all(editor._texture_light(name) > 0 for name in names)
+
+
+def test_library_lists_the_minecraft_light_objects(tmp_path):
+    editor = _editor(tmp_path)
+    paths = [os.path.basename(path) for path in editor._library_paths()]
+    for name in ("lampiao", "lanterna", "tocha", "lampada_glowstone", "lampada_marinha",
+                 "lampada_end_rod", "fogueira", "vela", "cogumelo_luminoso"):
+        assert f"{name}.json" in paths, name

@@ -70,12 +70,12 @@ e a moldura/área de desenho acompanham a resolução.
 | Escolher cor na paleta/recentes | clique no quadradinho |
 | Alternar abas Cores/Texturas | clique nas abas ou `K` |
 | Escolher textura pela grade | clique na miniatura |
-| Filtrar texturas | Todas / Pedra / Madeira / Concreto / Natureza / Favoritas |
+| Filtrar texturas | Todas / Luz / Pedra / Madeira / Concreto / Natureza / Favoritas |
 | Buscar textura | `S` ou clique no campo Buscar |
 | Favoritar textura atual | `F` |
 | Conta-gotas de material | `Alt` + clique no voxel |
-| Ligar/desligar luz do material | `L` |
-| Objetos de luz padrão | `lampiao`, `lanterna`, `tocha` (biblioteca `F4`) |
+| Ligar/desligar luz do material | `L` (escolher uma textura de luz já liga o nível do bloco) |
+| Objetos de luz padrão | `lampiao`, `lanterna`, `tocha`, `lampada_glowstone`, `lampada_marinha`, `lampada_end_rod`, `fogueira`, `vela`, `cogumelo_luminoso` (biblioteca `F4`) |
 | Próxima cor / anterior | `C` / `Shift+C` |
 | Cor hexadecimal livre | `H`, digite 6 dígitos, `Enter` |
 | Próxima textura / anterior | `X` / `Shift+X` |
@@ -207,7 +207,8 @@ colisão do token.
 
 O painel do editor tem botões clicáveis para ferramentas, salvar/carregar,
 exportar, biblioteca, undo/redo, grade e base. A lista da biblioteca (`F4`) ainda
-não gera miniaturas voxel; mostra nome e seleção por teclado.
+não gera miniaturas voxel; mostra uma janela de seis nomes em volta da seleção,
+com a posição (`3/12`) e seleção por teclado.
 
 ## 📐 HUD adaptativa
 
@@ -216,6 +217,40 @@ A escala é aplicada à imagem e às hitboxes juntas, então clicar em uma minia
 ou na roda continua funcionando em qualquer resolução. Em janelas grandes o
 tamanho lógico é mantido; em janelas estreitas o painel encolhe para não sair da
 tela. O painel de construções do `--terrain` segue a mesma regra para a largura.
+
+## 💡 Elementos luminosos do Minecraft
+
+O atlas do editor tem 32 texturas: as 16 de construção de sempre e mais 16 do
+Minecraft, incluindo as de luz (`lantern`, `soul_lantern`, `torch`, `soul_torch`,
+`glowstone`, `sea_lantern`, `shroomlight`, `jack_o_lantern`, `redstone_lamp_on`,
+`end_rod`, `campfire_log_lit`, `candle_lit`). O filtro **Luz** da aba Texturas
+mostra só elas.
+
+Escolher uma textura de luz liga a emissão do material com o mesmo nível do
+bloco — `src/world/light_blocks.py`, o mesmo mapa que o mundo usa nas
+construções: lanterna e tocha 12, glowstone e lanterna do mar 15, vela 8. O `L`
+continua alternando 0/15 à mão, e o conta-gotas copia o nível do voxel.
+
+A biblioteca (`F4`) traz nove objetos prontos:
+
+| Objeto | Textura da luz | Luz |
+|---|---|---|
+| `lampiao` | `glowstone` | 15 |
+| `lanterna` | `lantern` | 12 |
+| `tocha` | `torch` | 12 |
+| `lampada_glowstone` | `glowstone` | 15 |
+| `lampada_marinha` | `sea_lantern` | 15 |
+| `lampada_end_rod` | `end_rod` | 14 |
+| `fogueira` | `campfire_log_lit` | 12 |
+| `vela` | `candle_lit` | 8 |
+| `cogumelo_luminoso` | `shroomlight` | 15 |
+
+Eles são gerados por `scripts/make_light_objects.py` (o JSON é o artefato; o
+script guarda a especificação curta). Cada objeto carimbado vira **uma** luz
+pontual, mesmo quando tem vários voxels de chama (o lampião tem cinco) — antes,
+cada voxel gastava uma das oito luzes do shader. Para o editor desenhar cubos,
+as texturas com transparência (tocha, vareta, vela) recebem no atlas a cor média
+do desenho no fundo, em vez dos riscos brancos do PNG.
 
 ## 🏗️ Arquitetura
 
