@@ -100,6 +100,33 @@ def test_every_step_applies_without_gl_and_keeps_the_editor_sane():
     assert editor.map.get(6, 6, 15) >= 0
 
 
+def test_demo_scene_has_one_luminous_block_and_one_lantern():
+    """A cena do tutorial tem exatamente duas fontes: um bloco luminoso e uma lanterna."""
+    project = build_demo_project()
+    emissive = []
+    for x in range(project.size[0]):
+        for y in range(project.size[1]):
+            for z in range(project.size[2]):
+                index = project.base.get(x, y, z)
+                if index >= 0 and project.base.materials[index].light > 0:
+                    material = project.base.materials[index]
+                    emissive.append((material.texture, material.light))
+    assert sorted(emissive) == [("glowstone", 15), ("lantern_sprite", 12)]
+    assert all(material.light == 0 for placed in project.objects
+               for material in placed.rendered_object().materials)
+
+
+def test_projection_step_is_interactive():
+    """No passo das projeções, a tecla P do editor alterna na hora (o tutorial não a consome)."""
+    editor = _editor()
+    editor.load_project(build_demo_project(), "demo")
+    tutorial = Tutorial(start=[step.key for step in STEPS].index("projecoes"))
+    tutorial.apply(editor, editor.camera)
+    assert editor.camera.perspective is False
+    assert editor.handle_key(glfw.KEY_P, glfw.PRESS, 0) is True
+    assert editor.camera.perspective is True
+
+
 def test_demo_scene_has_the_pieces_the_tutorial_talks_about():
     project = build_demo_project()
     assert project.size == (22, 9, 20)
