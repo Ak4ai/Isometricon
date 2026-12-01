@@ -108,7 +108,7 @@ def log_shader_sampler_values(program_id: int, label: str = "shader") -> None:
     print(f"[GL] {label} draw samplers: " + ", ".join(rows))
 
 
-def log_units(units=(0, 2, 3, 4, 10, 11, 12), label: str = "units") -> None:
+def log_units(units=(0, 1, 2, 3, 4, 10, 11, 13, 14), label: str = "units") -> None:
     if not enabled():
         return
     previous = gl.glGetIntegerv(gl.GL_ACTIVE_TEXTURE)

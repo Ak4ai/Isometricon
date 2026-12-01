@@ -14,7 +14,8 @@ from typing import Optional, Tuple
 from PIL import Image, ImageDraw
 
 from src.core.fonts import ui_font
-from src.editor.object_names import EXPORT_OBJECTS, PROJECT_ROOT, slugify
+from src.core.paths import RESOURCE_ROOT
+from src.editor.object_names import EXPORT_OBJECTS, slugify
 from src.rendering.hud_quad import HudQuad
 from src.rendering.scaled_draw import RENDER_SCALE, ScaledDraw
 
@@ -93,7 +94,7 @@ class ExportDialog:
 
     def _relative_path(self) -> str:
         try:
-            return os.path.relpath(self.path, PROJECT_ROOT)
+            return os.path.relpath(self.path, RESOURCE_ROOT)
         except ValueError:
             return self.path
 

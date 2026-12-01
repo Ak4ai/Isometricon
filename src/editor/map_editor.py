@@ -21,6 +21,7 @@ import OpenGL.GL as gl
 from PIL import Image
 
 from src.camera import IsometricCamera
+from src.core.paths import RESOURCE_ROOT, saves_path
 from src.editor.editor_hud import EditorHud
 from src.editor.export_dialog import ExportDialog
 from src.editor.lighting import apply_lights, collect_lights
@@ -37,7 +38,6 @@ from src.math import mat4_translate, vec3
 from src.rendering.mesh import TexturedMesh
 from src.world import BlockType
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = ("build", "paint", "stamp", "select")
 TOOL_LABELS = {"build": "Construir", "erase": "Apagar", "paint": "Pintar",
                "stamp": "Carimbar", "select": "Selecionar"}
@@ -78,7 +78,7 @@ TEXTURE_CATEGORY = {
 def _display_path(path: str) -> str:
     """Caminho curto e legível para o HUD, relativo à raiz do projeto."""
     try:
-        relative = os.path.relpath(os.path.abspath(path), PROJECT_ROOT)
+        relative = os.path.relpath(os.path.abspath(path), RESOURCE_ROOT)
     except ValueError:
         relative = os.path.abspath(path)
     return relative.replace(os.sep, "/")
@@ -104,10 +104,10 @@ class MapEditor:
     ) -> None:
         self.create_gl = bool(create_gl)
         self.camera = camera
-        self.save_path = os.path.abspath(map_path or os.path.join(PROJECT_ROOT, "saves", "mapa.json"))
+        self.save_path = os.path.abspath(map_path or saves_path("mapa.json"))
         self.export_dir = EXPORT_OBJECTS
         self.export_path = os.path.join(EXPORT_OBJECTS, "objeto.json")
-        self.library_dir = os.path.abspath(library_dir or os.path.join(PROJECT_ROOT, "assets", "objects"))
+        self.library_dir = os.path.abspath(library_dir or RESOURCE_ROOT / "assets" / "objects")
         self.project = MapProject(VoxelObject((16, 16, 16), "mapa", "map"), name="mapa")
         self._sync_aliases()
         self.atlas = MaterialAtlas(create_gl=self.create_gl)

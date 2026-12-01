@@ -13,8 +13,13 @@ class Shader:
 
     # Unidades fixas dos samplers do shader do mundo. Qualquer sampler novo é
     # atribuído automaticamente a uma unidade livre; misturar sampler2D e
-    # sampler3D na mesma unidade é inválido no OpenGL (e derrubava o pipeline
-    # no driver Metal do macOS).
+    # sampler3D/sampler2DArray na mesma unidade é inválido no OpenGL (e derrubava
+    # o pipeline no driver Metal do macOS).
+    #
+    # A sombra acumulada do main (ver ``shadow_accum.py``) usa as unidades 15 e
+    # 16; o GL 3.3 só garante 16 unidades (0-15), então ``_assign_sampler_units``
+    # confere ``GL_MAX_TEXTURE_IMAGE_UNITS`` e, se a unidade preferida não
+    # existir, o sampler cai numa livre e o dono da textura lê ``sampler_units``.
     EXTRA_SAMPLER_UNITS = {
         "u_TextureAtlas": 0,
         "u_ShadowShapeIds": 1,
@@ -23,11 +28,18 @@ class Shader:
         "u_ShadowHorizon": 4,
         "u_CharShadowMap": 5,
         "u_FogWarMap": 6,
-        "u_ShadowShapes": 10,
-        "u_ShadowPlants": 11,
         "u_Distance": 8,
         "u_Boxes": 9,
+        "u_ShadowShapes": 10,
+        "u_ShadowPlants": 11,
+        "u_MistMap": 13,
+        "u_ShadowEmpty": 14,
+        "u_AccumPrev": 15,
+        "u_AccumPrevPos": 16,
     }
+    # Unidades de imagem: namespace separado do de texturas. A sombra acumulada
+    # escreve nelas com ``imageStore`` (as texturas de entrada ficam em 15/16).
+    IMAGE_UNITS = {"u_AccumOut": 0, "u_AccumPosOut": 1}
     SAMPLER_TYPES = {
         gl.GL_SAMPLER_1D, gl.GL_SAMPLER_2D, gl.GL_SAMPLER_3D,
         gl.GL_SAMPLER_CUBE, gl.GL_SAMPLER_2D_ARRAY,
@@ -45,7 +57,14 @@ class Shader:
         self._uniform_cache: dict[str, int] = {}
         self.defines: Tuple[str, ...] = ()
         self._variants: Dict[Tuple[str, ...], Tuple[int, dict]] = {}
+        # O mapa nome -> unidade dos samplers da variante atual (o atlas é a 0).
         self.sampler_units: dict[str, int] = {}
+        # O último valor de cada uniform (o setter e os argumentos) e quando foi dado: ao trocar de variante, a nova
+        # recebe só o que mudou desde a última vez em que ela era a atual (trocar duas vezes por quadro sai barato)
+        self._values: Dict[str, tuple] = {}
+        self._stamps: Dict[str, int] = {}
+        self._clock = 0
+        self._synced: Dict[Tuple[str, ...], int] = {(): 0}
         self.program_id = self._build(())
         self._variants[()] = (self.program_id, self._uniform_cache)
 
@@ -63,19 +82,40 @@ class Shader:
         key = tuple(sorted(defines))
         if key == self.defines:
             return
+        # O programa ativo é lido antes de compilar: _build termina com
+        # glUseProgram(0) e, sem isso, a variante recém-compilada deixava a
+        # pipeline sem programa nenhum ativo.
+        bound = int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM))
         if key not in self._variants:
             self._variants[key] = (self._build(key), {})
         old = self.program_id
+        self._synced[self.defines] = self._clock
         self.program_id, self._uniform_cache = self._variants[key]
         self.defines = key
         # _assign_sampler_units envia glUniform1i e precisa do programa novo
         # ativo; sem isso, no macOS o glUniform ia para o programa antigo e
-        # deixava a variante com sampler3D na unidade 0 (draw inválido).
-        previous = gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM)
+        # deixava a variante com o sampler na unidade 0 (draw inválido).
         gl.glUseProgram(self.program_id)
         self.sampler_units = self._assign_sampler_units(self.program_id)
-        _copy_uniforms(old, self.program_id)
-        gl.glUseProgram(int(previous))
+        since = self._synced.get(key, -1)
+        for name, stamp in self._stamps.items():
+            if stamp > since:
+                setter, args = self._values[name]
+                setter(self, name, *args, record=False)
+        self._synced[key] = self._clock
+        if bound != old:
+            gl.glUseProgram(bound)     # quem estava em uso era outro programa: fica ele
+
+    def set_define(self, name: str, on: bool) -> None:
+        """Liga ou desliga um ``#define`` sem mexer nos outros (troca de variante; ver ``set_defines``)."""
+        current = set(self.defines)
+        if (name in current) == bool(on):
+            return
+        if on:
+            current.add(name)
+        else:
+            current.discard(name)
+        self.set_defines(tuple(current))
 
     def _build(self, defines: Tuple[str, ...]) -> int:
         vertex_source = self._with_defines(self._read_source(self.vertex_path), defines)
@@ -101,13 +141,44 @@ class Shader:
         gl.glDeleteShader(frag_shader)
 
         # Todo sampler precisa de uma unidade própria e estável. Em especial,
-        # um sampler3D com unidade padrão 0 colide com o sampler2D do atlas e
-        # o driver recusa o draw (GL_INVALID_OPERATION) no macOS.
+        # um sampler de array com unidade padrão 0 colide com o sampler2D do
+        # atlas e o driver recusa o draw (GL_INVALID_OPERATION) no macOS.
         gl.glUseProgram(program_id)
         self.sampler_units = self._assign_sampler_units(program_id)
+        self._assign_image_units(program_id)
         gl.glUseProgram(0)
         log_samplers(program_id, self.sampler_units, os.path.basename(self.fragment_path))
         return program_id
+
+    @staticmethod
+    def _max_units(name: int, fallback: int) -> int:
+        """O limite do driver para este tipo de unidade (o GL garante pelo menos o ``fallback``)."""
+        try:
+            return max(int(gl.glGetIntegerv(name)), fallback)
+        except Exception:
+            return fallback
+
+    def _assign_image_units(self, program_id: int) -> dict[str, int]:
+        """Atribui as unidades de imagem (a sombra acumulada escreve nelas com ``imageStore``).
+
+        As imagens têm um namespace próprio: não entram no mapa de samplers. A consulta ao limite do
+        driver só é feita quando a variante tem imagens de verdade — no OpenGL 3.3 sem image load/store
+        o ``GL_MAX_IMAGE_UNITS`` nem existe.
+        """
+        result: dict[str, int] = {}
+        locations = {name: gl.glGetUniformLocation(program_id, name) for name in self.IMAGE_UNITS}
+        if not any(location >= 0 for location in locations.values()):
+            return result
+        limit = self._max_units(gl.GL_MAX_IMAGE_UNITS, 8)
+        for name, unit in self.IMAGE_UNITS.items():
+            if unit >= limit:
+                continue
+            location = locations[name]
+            if location < 0:
+                continue
+            gl.glUniform1i(location, int(unit))
+            result[name] = int(unit)
+        return result
 
     def _assign_sampler_units(self, program_id: int) -> dict[str, int]:
         """Atribui uma unidade única a cada sampler ativo e devolve o mapa."""
@@ -125,12 +196,14 @@ class Shader:
                 active.append((name, kind, location))
         used: dict[int, str] = {}
         result: dict[str, int] = {}
+        # A unidade 0 é do atlas; a faixa útil depende da placa (o GL garante 16).
+        limit = self._max_units(gl.GL_MAX_TEXTURE_IMAGE_UNITS, 16)
         for name, kind, location in active:
             preferred = self.EXTRA_SAMPLER_UNITS.get(name)
-            if preferred is not None and preferred not in used:
+            if preferred is not None and 0 <= preferred < limit and preferred not in used:
                 unit = preferred
             else:
-                unit = next((candidate for candidate in range(1, 16) if candidate not in used), -1)
+                unit = next((candidate for candidate in range(1, limit) if candidate not in used), -1)
                 if unit < 0:
                     raise RuntimeError(f"Sem unidade de textura livre para {name}")
             used[unit] = name
@@ -182,21 +255,32 @@ class Shader:
             self._uniform_cache[name] = loc
         return self._uniform_cache[name]
 
-    def set_mat4(self, name: str, matrix: np.ndarray) -> None:
+    def _record(self, name: str, setter, args) -> None:
+        self._clock += 1
+        self._values[name] = (setter, args)
+        self._stamps[name] = self._clock
+
+    def set_mat4(self, name: str, matrix: np.ndarray, record: bool = True) -> None:
         """Envia uma matriz 4x4 float32 para o shader."""
+        if record:
+            self._record(name, Shader.set_mat4, (np.array(matrix, dtype=np.float32),))
         loc = self.get_uniform_location(name)
         if loc != -1:
             gl.glUniformMatrix4fv(loc, 1, gl.GL_TRUE, np.ascontiguousarray(matrix, dtype=np.float32))
 
-    def set_mat4_array(self, name: str, matrices: np.ndarray) -> None:
+    def set_mat4_array(self, name: str, matrices: np.ndarray, record: bool = True) -> None:
         """Envia um vetor de matrizes 4x4 float32 (N, 4, 4) para o shader."""
+        if record:
+            self._record(name, Shader.set_mat4_array, (np.array(matrices, dtype=np.float32),))
         loc = self.get_uniform_location(name)
         if loc != -1:
             data = np.ascontiguousarray(matrices, dtype=np.float32)
             gl.glUniformMatrix4fv(loc, len(data), gl.GL_TRUE, data)
 
-    def set_mat3(self, name: str, matrix: np.ndarray) -> None:
+    def set_mat3(self, name: str, matrix: np.ndarray, record: bool = True) -> None:
         """Envia uma matriz 3x3 float32 para o shader."""
+        if record:
+            self._record(name, Shader.set_mat3, (np.array(matrix, dtype=np.float32),))
         loc = self.get_uniform_location(name)
         if loc != -1:
             gl.glUniformMatrix3fv(loc, 1, gl.GL_TRUE, np.ascontiguousarray(matrix, dtype=np.float32))
@@ -208,8 +292,13 @@ class Shader:
         y: float = 0.0,
         z: float = 0.0,
         w: float = 1.0,
+        record: bool = True,
     ) -> None:
         """Envia um vetor 4D para o shader."""
+        if isinstance(x, (np.ndarray, list, tuple)):
+            x, y, z, w = (float(v) for v in x[:4])
+        if record:
+            self._record(name, Shader.set_vec4, (x, y, z, w))
         loc = self.get_uniform_location(name)
         if loc != -1:
             if isinstance(x, (np.ndarray, list, tuple)):
@@ -223,8 +312,13 @@ class Shader:
         x: Union[float, Sequence[float], np.ndarray],
         y: float = 0.0,
         z: float = 0.0,
+        record: bool = True,
     ) -> None:
         """Envia um vetor 3D para o shader."""
+        if isinstance(x, (np.ndarray, list, tuple)):
+            x, y, z = (float(v) for v in x[:3])
+        if record:
+            self._record(name, Shader.set_vec3, (x, y, z))
         loc = self.get_uniform_location(name)
         if loc != -1:
             if isinstance(x, (np.ndarray, list, tuple)):
@@ -237,8 +331,13 @@ class Shader:
         name: str,
         x: Union[float, Sequence[float], np.ndarray],
         y: float = 0.0,
+        record: bool = True,
     ) -> None:
         """Envia um vetor 2D para o shader."""
+        if isinstance(x, (np.ndarray, list, tuple)):
+            x, y = (float(v) for v in x[:2])
+        if record:
+            self._record(name, Shader.set_vec2, (x, y))
         loc = self.get_uniform_location(name)
         if loc != -1:
             if isinstance(x, (np.ndarray, list, tuple)):
@@ -246,30 +345,44 @@ class Shader:
             else:
                 gl.glUniform2f(loc, float(x), float(y))
 
-    def set_float(self, name: str, value: float) -> None:
+    def set_float(self, name: str, value: float, record: bool = True) -> None:
         """Envia um valor float para o shader."""
+        if record:
+            self._record(name, Shader.set_float, (value,))
         loc = self.get_uniform_location(name)
         if loc != -1:
             gl.glUniform1f(loc, float(value))
 
-    def set_int(self, name: str, value: int) -> None:
+    def set_int(self, name: str, value: int, record: bool = True) -> None:
         """Envia um valor inteiro para o shader."""
+        if record:
+            self._record(name, Shader.set_int, (value,))
         loc = self.get_uniform_location(name)
         if loc != -1:
             gl.glUniform1i(loc, int(value))
 
-    def set_bool(self, name: str, value: bool) -> None:
+    def set_bool(self, name: str, value: bool, record: bool = True) -> None:
         """Envia um valor booleano para o shader."""
+        if record:
+            self._record(name, Shader.set_bool, (value,))
         loc = self.get_uniform_location(name)
         if loc != -1:
             gl.glUniform1i(loc, 1 if value else 0)
 
     def delete(self) -> None:
-        """Libera a memória da GPU ocupada pelo programa de shader."""
-        if hasattr(self, "program_id") and self.program_id:
-            gl.glDeleteProgram(self.program_id)
-            self.program_id = 0
-            self._uniform_cache.clear()
+        """Libera a memória da GPU de todas as variantes compiladas deste shader."""
+        programs = {int(program) for program, _ in self._variants.values() if program}
+        programs.add(int(getattr(self, "program_id", 0) or 0))
+        programs.discard(0)
+        for program in programs:
+            try:
+                gl.glDeleteProgram(program)
+            except Exception:
+                pass
+        self._variants.clear()
+        self.program_id = 0
+        self._uniform_cache.clear()
+        self.sampler_units.clear()
 
     def __del__(self) -> None:
         # Tenta liberar recursos com segurança se o contexto ainda existir
@@ -277,49 +390,3 @@ class Shader:
             self.delete()
         except Exception:
             pass
-
-
-_FLOAT_TYPES = {gl.GL_FLOAT: 1, gl.GL_FLOAT_VEC2: 2, gl.GL_FLOAT_VEC3: 3, gl.GL_FLOAT_VEC4: 4,
-                gl.GL_FLOAT_MAT3: 9, gl.GL_FLOAT_MAT4: 16}
-_INT_TYPES = {gl.GL_INT: 1, gl.GL_INT_VEC2: 2, gl.GL_INT_VEC3: 3, gl.GL_INT_VEC4: 4, gl.GL_BOOL: 1,
-              gl.GL_SAMPLER_2D: 1, gl.GL_SAMPLER_3D: 1}
-
-
-def _copy_uniforms(source: int, target: int) -> None:
-    """Passa os valores dos uniforms ativos de um programa para outro (os que existem nos dois)."""
-    import ctypes
-    count = gl.glGetProgramiv(source, gl.GL_ACTIVE_UNIFORMS)
-    previous = gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM)
-    gl.glUseProgram(target)
-    sampler_types = {gl.GL_SAMPLER_1D, gl.GL_SAMPLER_2D, gl.GL_SAMPLER_3D,
-                     gl.GL_SAMPLER_CUBE, gl.GL_SAMPLER_2D_ARRAY}
-    for index in range(int(count)):
-        name, size, kind = gl.glGetActiveUniform(source, index)
-        if kind in sampler_types:
-            continue  # as unidades da variante nova são atribuídas por _assign_sampler_units
-        name = name.decode() if isinstance(name, bytes) else str(name)
-        base = name[:-3] if name.endswith("[0]") else name
-        for element in range(int(size)):
-            element_name = f"{base}[{element}]" if size > 1 else name
-            src_loc = gl.glGetUniformLocation(source, element_name)
-            dst_loc = gl.glGetUniformLocation(target, element_name)
-            if src_loc < 0 or dst_loc < 0:
-                continue
-            if kind in _FLOAT_TYPES:
-                n = _FLOAT_TYPES[kind]
-                value = (ctypes.c_float * n)()
-                gl.glGetUniformfv(source, src_loc, value)
-                data = np.array(value, dtype=np.float32)
-                if kind == gl.GL_FLOAT_MAT4:
-                    gl.glUniformMatrix4fv(dst_loc, 1, gl.GL_FALSE, data)
-                elif kind == gl.GL_FLOAT_MAT3:
-                    gl.glUniformMatrix3fv(dst_loc, 1, gl.GL_FALSE, data)
-                else:
-                    (gl.glUniform1fv, gl.glUniform2fv, gl.glUniform3fv, gl.glUniform4fv)[n - 1](dst_loc, 1, data)
-            elif kind in _INT_TYPES:
-                n = _INT_TYPES[kind]
-                value = (ctypes.c_int * n)()
-                gl.glGetUniformiv(source, src_loc, value)
-                data = np.array(value, dtype=np.int32)
-                (gl.glUniform1iv, gl.glUniform2iv, gl.glUniform3iv, gl.glUniform4iv)[n - 1](dst_loc, 1, data)
-    gl.glUseProgram(int(previous))

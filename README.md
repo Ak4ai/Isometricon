@@ -340,6 +340,32 @@ acompanha o zoom, então o mundo não desaparece mais no zoom máximo.
 | Mover miniatura | `Clique no destino` *(Equipe B)* |
 | Pausar / retomar | `ESC` |
 
+### 🎞️ Modo apresentação
+
+Os slides da disciplina por cima do terreno ao vivo; a cena de fundo de cada slide ilustra o assunto
+(wireframe no face culling, só textura / só luz nos shaders, giros e zoom na câmera, contadores de faces e chunks).
+Alguns slides abrem a tela do jogo de que falam, para quem apresenta mexer com o mouse: o painel do /mestre
+(iluminação, névoa), a tela de criação do personagem, uma luta de verdade contra dois inimigos e o painel de
+construções. Ao trocar de slide a tela fecha; nada é gravado e os inimigos da luta somem.
+
+```bash
+python src/main.py --apresentacao            # começa no slide 1, sempre com a mesma seed de fundo
+python src/main.py --apresentacao --slide=7  # começa no slide 7 (--seed N troca o terreno)
+python src/main.py --apresentacao --janela   # em janela em vez de tela cheia
+```
+
+| Ação | Tecla |
+|------|-------|
+| Próximo slide (ou próximo passo do pipeline) | `→`, `Page Down` |
+| Pular no jogo | `Espaço` |
+| Slide anterior | `←`, `Page Up` |
+| Primeiro / último | `Home` / `End` |
+| Esconder / mostrar os cartões | `H` |
+| Tela cheia / janela | `F11` |
+| Sair da apresentação (o jogo continua) | `ESC` |
+
+Os textos ficam em `src/interactive/presentation_slides.py`.
+
 ### 🧪 Executando os Testes Unitários
 ```bash
 pytest -v
@@ -353,7 +379,7 @@ pytest -v
 # Compilar para o seu sistema operacional atual:
 python scripts/build.py
 
-# Windows (.exe portátil):
+# Windows (portátil e OneFile):
 python scripts/build.py --windows --onefile
 
 # Linux (via WSL no Windows):
@@ -363,6 +389,10 @@ python scripts/build.py --linux
 python scripts/build.py --clean
 ```
 
+No Windows, consulte [build, saves e verificação dos executáveis](docs/WINDOWS_DISTRIBUTION.md). Para gerenciar
+mundos e construções, veja [persistência e migração de saves](docs/PERSISTENCIA.md). Antes de redistribuir o pacote,
+consulte a [procedência dos recursos](docs/PROCEDENCIA-ASSETS.md).
+
 > 💡 **Atalho no VS Code**: Pressione **`Ctrl + Shift + B`** para o menu de compilação!
 
 ---
@@ -371,9 +401,9 @@ python scripts/build.py --clean
 
 * **Arquivo de Versão Central ([`VERSION.txt`](VERSION.txt))**: Controla a versão semântica (ex: `0.1.0`).
 * **Sincronização em Tempo Real**: Thread assíncrona compara commit local com `origin/main` e exibe status no console.
-* **Esteira de Releases**: Ao alterar `VERSION.txt` na `main`, o GitHub Actions publica automaticamente:
+* **Esteira de Releases**: O GitHub Actions compila e valida os pacotes ao alterar `VERSION.txt` na `main`. A publicação requer [acionamento manual](CONTRIBUTING.md) depois da confirmação das permissões dos assets.
   - 📦 `Isometricon-v<VER>-Windows-Portable.zip`
-  - 💿 `Isometricon-v<VER>-Windows-Installer.exe`
+  - 💿 `Isometricon-v<VER>-Windows-Installer.exe` (OneFile executável diretamente)
   - 🐧 `Isometricon-v<VER>-Linux-Portable.tar.gz`
 
 ---
