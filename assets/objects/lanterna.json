@@ -11,20 +11,20 @@
  "materials": [
   {
    "color": [
-    58,
-    58,
-    64
+    255,
+    255,
+    255
    ],
-   "texture": "black_concrete",
+   "texture": "deepslate_tiles",
    "light": 0
   },
   {
    "color": [
     255,
-    225,
-    145
+    226,
+    170
    ],
-   "texture": "yellow_concrete",
+   "texture": "lantern",
    "light": 12
   }
  ],

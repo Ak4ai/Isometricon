@@ -1,0 +1,66 @@
+{
+ "format": "isometricon-voxel-object",
+ "version": 1,
+ "kind": "object",
+ "name": "lampada_glowstone",
+ "size": [
+  1,
+  4,
+  1
+ ],
+ "materials": [
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "stone_bricks",
+   "light": 0
+  },
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "deepslate_tiles",
+   "light": 0
+  },
+  {
+   "color": [
+    255,
+    236,
+    190
+   ],
+   "texture": "glowstone",
+   "light": 15
+  }
+ ],
+ "voxels": [
+  [
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   1,
+   0,
+   1
+  ],
+  [
+   0,
+   2,
+   0,
+   1
+  ],
+  [
+   0,
+   3,
+   0,
+   2
+  ]
+ ]
+}

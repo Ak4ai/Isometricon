@@ -1,8 +1,10 @@
-"""Atlas de materiais do editor: 16 tiles 16x16 em uma textura 4x4.
+"""Atlas de materiais do editor: 32 tiles 16x16 em uma textura 8x4.
 
 O terreno usa o atlas fixo de ``src.rendering.atlas``; o editor aceita uma
 paleta de texturas por voxel, então tem o seu próprio atlas, montado a partir
-dos mesmos PNGs de bloco.
+dos mesmos PNGs de bloco — inclusive as texturas de luz do Minecraft
+(lanterna, tocha, glowstone...), que é o que deixa os objetos carimbados
+parecidos com os blocos do jogo.
 """
 
 from __future__ import annotations
@@ -16,7 +18,11 @@ from PIL import Image
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_TEXTURES_DIR = os.path.join(PROJECT_ROOT, "assets", "textures", "blocks")
 
-# Texturas reconhecíveis e opacas, uma por tile do atlas 4x4.
+# Os 16 primeiros são materiais de construção (a ordem é a dos objetos já
+# exportados e dos testes: não mexer). Os demais vêm das texturas de decoração e
+# de luz do Minecraft — o nome é o do bloco, que é o mesmo que o mundo usa ao
+# carimbar o objeto exportado (``object_schematic``) e o que ``light_blocks``
+# reconhece para acender a luz.
 TILE_NAMES = (
     "white_concrete",
     "stone",
@@ -34,14 +40,31 @@ TILE_NAMES = (
     "yellow_concrete",
     "green_concrete",
     "black_concrete",
+    # decoração e luz do Minecraft
+    "lantern",
+    "soul_lantern",
+    "torch",
+    "soul_torch",
+    "glowstone",
+    "sea_lantern",
+    "shroomlight",
+    "jack_o_lantern",
+    "redstone_lamp_on",
+    "end_rod",
+    "campfire_log_lit",
+    "candle_lit",
+    "bookshelf",
+    "quartz_block_side",
+    "deepslate_tiles",
+    "hay_block_side",
 )
 
 
 class MaterialAtlas:
-    """Atlas 4x4 de tiles de 16x16, com consulta de UV por nome de textura."""
+    """Atlas 8x4 de tiles de 16x16, com consulta de UV por nome de textura."""
 
     TILE_SIZE = 16
-    GRID_COLS = 4
+    GRID_COLS = 8
     GRID_ROWS = 4
 
     def __init__(self, textures_dir: Optional[str] = None, create_gl: bool = False) -> None:
@@ -64,6 +87,7 @@ class MaterialAtlas:
                 tile = Image.open(path).convert("RGBA")
                 if tile.size != (self.TILE_SIZE, self.TILE_SIZE):
                     tile = tile.resize((self.TILE_SIZE, self.TILE_SIZE), Image.Resampling.NEAREST)
+                tile = self._flatten(tile)
             else:
                 tile = self._checker()
             atlas.paste(tile, (column * self.TILE_SIZE, row * self.TILE_SIZE))
@@ -76,6 +100,36 @@ class MaterialAtlas:
                 (gl_row + 1) / self.GRID_ROWS,
             )
         return atlas
+
+    @staticmethod
+    def _flatten(tile: Image.Image) -> Image.Image:
+        """Fecha os buracos das texturas que não são cubo cheio (tocha, vareta, vela).
+
+        O editor desenha **um cubo por voxel**, então o fundo transparente da
+        tocha aparecia como riscos brancos flutuando na face. O fundo recebe a
+        cor média do próprio desenho — o cubo fica sólido e com a cara do bloco.
+        """
+        alpha = tile.getchannel("A")
+        if alpha.getextrema()[0] == 255:
+            return tile
+        pixels = tile.load()
+        total = [0, 0, 0]
+        count = 0
+        for y in range(tile.height):
+            for x in range(tile.width):
+                red, green, blue, opacity = pixels[x, y]
+                if opacity >= 128:
+                    total[0] += red
+                    total[1] += green
+                    total[2] += blue
+                    count += 1
+        if count:
+            base: tuple[int, int, int, int] = (total[0] // count, total[1] // count, total[2] // count, 255)
+        else:
+            base = (255, 255, 255, 255)
+        background = Image.new("RGBA", tile.size, base)
+        background.alpha_composite(tile)
+        return background
 
     def _checker(self) -> Image.Image:
         tile = Image.new("RGBA", (self.TILE_SIZE, self.TILE_SIZE), (230, 230, 230, 255))

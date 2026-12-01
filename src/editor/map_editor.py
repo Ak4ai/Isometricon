@@ -36,6 +36,7 @@ from src.interactive.highlight import BlockHighlightRenderer
 from src.math import mat4_translate, vec3
 from src.rendering.mesh import TexturedMesh
 from src.world import BlockType
+from src.world.light_blocks import light_for_block
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = ("build", "paint", "stamp", "select")
@@ -65,13 +66,20 @@ CLICK_COOLDOWN = 0.20
 DRAG_ARM_DELAY = 0.14
 DRAG_DISTANCE = 6.0
 MAX_GRID_SPACING = 8
-TEXTURE_FILTERS = ("Todas", "Pedra", "Madeira", "Concreto", "Natureza", "Favoritas")
+TEXTURE_FILTERS = ("Todas", "Luz", "Pedra", "Madeira", "Concreto", "Natureza", "Favoritas")
 TEXTURE_CATEGORY = {
+    # luz: o mesmo nome de bloco que `src/world/light_blocks.py` reconhece, então
+    # a textura já liga a emissão (ver _sync_light_with_texture)
+    "lantern": "Luz", "soul_lantern": "Luz", "torch": "Luz", "soul_torch": "Luz",
+    "glowstone": "Luz", "sea_lantern": "Luz", "shroomlight": "Luz", "jack_o_lantern": "Luz",
+    "redstone_lamp_on": "Luz", "end_rod": "Luz", "campfire_log_lit": "Luz", "candle_lit": "Luz",
+    # construção
     "stone": "Pedra", "cobblestone": "Pedra", "stone_bricks": "Pedra", "sandstone": "Pedra",
-    "oak_planks": "Madeira", "spruce_planks": "Madeira", "oak_log": "Madeira",
+    "quartz_block_side": "Pedra", "deepslate_tiles": "Pedra",
+    "oak_planks": "Madeira", "spruce_planks": "Madeira", "oak_log": "Madeira", "bookshelf": "Madeira",
     "white_concrete": "Concreto", "red_concrete": "Concreto", "blue_concrete": "Concreto",
     "yellow_concrete": "Concreto", "green_concrete": "Concreto", "black_concrete": "Concreto",
-    "dirt": "Natureza", "grass_block_side": "Natureza",
+    "dirt": "Natureza", "grass_block_side": "Natureza", "hay_block_side": "Natureza",
 }
 
 
@@ -590,13 +598,33 @@ class MapEditor:
         self._update_hud()
         return True
 
+    def _texture_light(self, texture: str) -> int:
+        """O nível de luz que a textura emite (0 se ela não é de um bloco luminoso).
+
+        O nome da textura é o nome do bloco do Minecraft, então ``light_blocks``
+        (o mesmo mapa que o mundo usa nas construções) resolve lanterna, tocha,
+        glowstone, vela etc.
+        """
+        found = light_for_block(texture)
+        return int(found[0]) if found is not None else 0
+
+    def _sync_light_with_texture(self) -> None:
+        """Ao escolher a textura, o material já nasce emissivo se ela for de luz.
+
+        ``L`` continua alternando manualmente (0/15) depois da escolha.
+        """
+        level = self._texture_light(self.texture)
+        self.current_light = level
+        return level
+
     def select_texture(self, index: int) -> bool:
         if not 0 <= int(index) < len(self.atlas.tile_names):
             return False
         self.texture_index = int(index)
         self.active_tab = "textures"
         self._cursor_preview_dirty = True
-        self.status = f"Textura: {self.texture}."
+        level = self._sync_light_with_texture()
+        self.status = f"Textura: {self.texture}." + (f" Luz: {level}." if level else "")
         self._update_hud()
         return True
 
@@ -1116,12 +1144,9 @@ class MapEditor:
             self.status = f"Cor: {PALETTE[self.colour_index][0]}."
             return True
         if key == glfw.KEY_X and not control:
-            self.texture_index = (self.texture_index + (-1 if shift else 1)) % len(self.atlas.tile_names)
             self.texture_filter = "Todas"
-            self.active_tab = "textures"
-            self._cursor_preview_dirty = True
-            self.status = f"Textura: {self.texture}."
-            return True
+            step = -1 if shift else 1
+            return self.select_texture((self.texture_index + step) % len(self.atlas.tile_names))
         if key == glfw.KEY_K and not control:
             self.active_tab = "textures" if self.active_tab == "colors" else "colors"
             self.status = "Aba: " + ("Texturas." if self.active_tab == "textures" else "Cores.")
@@ -1392,13 +1417,19 @@ class MapEditor:
         selected = self.selected.name if self.selected is not None else "nenhum"
         if self.library_open:
             paths = self._library_paths()
+            total = max(1, len(paths))
+            current = self.library_cursor % total
+            # Uma janela em volta do cursor: com mais de seis objetos a lista rolava fora da tela.
+            window = 6
+            start = max(0, min(current - window // 2, max(0, len(paths) - window)))
             entries = []
-            for index, path in enumerate(paths[:4]):
-                marker = ">" if index == self.library_cursor % max(1, len(paths)) else " "
-                entries.append((f"{marker} {index + 1}. {os.path.basename(path)}", (200, 210, 220)))
+            for index in range(start, min(start + window, len(paths))):
+                marker = ">" if index == current else " "
+                entries.append((f"{marker} {index + 1}. {os.path.basename(paths[index])}", (200, 210, 220)))
             if not entries:
                 entries = [("(biblioteca vazia)", (200, 210, 220))]
-            entries.append(("↑/↓ escolhe  Enter carimba  D duplica  Del exclui  F4 fecha", (245, 210, 120)))
+            hint = f"{current + 1}/{len(paths)}  ↑/↓ escolhe  Enter carimba  D duplica  Del exclui  F4 fecha"
+            entries.append((hint, (245, 210, 120)))
             self.hud.set_state("BIBLIOTECA DE OBJETOS", entries, swatch=self.colour,
                                active_tool=self.tool, palette=PALETTE,
                                colour_index=self.colour_index, custom_colour=self.custom_colour,
@@ -1409,7 +1440,7 @@ class MapEditor:
                                favourites=self.favourite_textures, hover_texture=self.hover_texture,
                                texture_name=self.texture, grid_size=self.grid_size,
                                grid_spacing=self.grid_spacing,
-                               light_enabled=bool(self.current_light))
+                               light_enabled=bool(self.current_light), library_mode=True)
             return
         display_name = self.selected.name if self.selected is not None else self.object_name
         lines = [

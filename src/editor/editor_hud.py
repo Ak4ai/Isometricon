@@ -107,7 +107,8 @@ class EditorHud:
                   texture_name: str = "",
                   grid_size: tuple[int, int, int] = (16, 16, 16),
                   grid_spacing: int = 1,
-                  light_enabled: bool = False) -> None:
+                  light_enabled: bool = False,
+                  library_mode: bool = False) -> None:
         rows = tuple(lines)
         palette = tuple(palette)
         textures = tuple(textures)
@@ -118,7 +119,7 @@ class EditorHud:
         key = (title, rows, swatch, active_tool, palette, colour_index, custom_colour,
                texture_names, texture_index, active_tab, recent, filters, active_filter,
                texture_search, search_mode, favourites, hover_texture, texture_name,
-               grid_size, grid_spacing, light_enabled,
+               grid_size, grid_spacing, light_enabled, library_mode,
                (round(hsv[0] * 360), round(hsv[1] * 100), round(hsv[2] * 100)))
         if key == self._key:
             return
@@ -141,19 +142,21 @@ class EditorHud:
             draw.rounded_rectangle((PANEL_WIDTH - 54, 12, PANEL_WIDTH - 18, 34), radius=5,
                                    fill=(*swatch, 255), outline=(255, 255, 255, 200), width=1)
 
-        grid_box = (14, 140, 246, 170)
-        light_box = (254, 140, PANEL_WIDTH - 14, 170)
-        draw.rounded_rectangle(grid_box, radius=6, fill=(31, 57, 78, 255),
-                               outline=(90, 167, 220, 255), width=2)
-        draw.text((grid_box[0] + 12, grid_box[1] + 8),
-                  f"GRADE {grid_size[0]}x{grid_size[1]}x{grid_size[2]}  PASSO {grid_spacing}",
-                  font=small_font, fill=(220, 240, 255, 255))
-        light_fill = (37, 74, 57, 255) if light_enabled else (55, 43, 48, 255)
-        light_outline = (105, 220, 145, 255) if light_enabled else (174, 105, 112, 255)
-        light_text = "BLOCO COM LUZ: ATIVO" if light_enabled else "BLOCO COM LUZ: INATIVO"
-        draw.rounded_rectangle(light_box, radius=6, fill=light_fill, outline=light_outline, width=2)
-        draw.text((light_box[0] + 12, light_box[1] + 8), light_text, font=body_font,
-                  fill=(225, 245, 230, 255) if light_enabled else (235, 210, 214, 255))
+        # Na biblioteca a lista ocupa esta faixa; fora dela ficam a grade e o aviso de luz.
+        if not library_mode:
+            grid_box = (14, 140, 246, 170)
+            light_box = (254, 140, PANEL_WIDTH - 14, 170)
+            draw.rounded_rectangle(grid_box, radius=6, fill=(31, 57, 78, 255),
+                                   outline=(90, 167, 220, 255), width=2)
+            draw.text((grid_box[0] + 12, grid_box[1] + 8),
+                      f"GRADE {grid_size[0]}x{grid_size[1]}x{grid_size[2]}  PASSO {grid_spacing}",
+                      font=small_font, fill=(220, 240, 255, 255))
+            light_fill = (37, 74, 57, 255) if light_enabled else (55, 43, 48, 255)
+            light_outline = (105, 220, 145, 255) if light_enabled else (174, 105, 112, 255)
+            light_text = "BLOCO COM LUZ: ATIVO" if light_enabled else "BLOCO COM LUZ: INATIVO"
+            draw.rounded_rectangle(light_box, radius=6, fill=light_fill, outline=light_outline, width=2)
+            draw.text((light_box[0] + 12, light_box[1] + 8), light_text, font=body_font,
+                      fill=(225, 245, 230, 255) if light_enabled else (235, 210, 214, 255))
 
         self._buttons = {}
         for index, (key_id, label) in enumerate(TOOLS):
@@ -182,7 +185,10 @@ class EditorHud:
         self._texture_names = {texture_id: name for texture_id, name, _ in textures}
         self._wheel_box = None
         self._value_box = None
-        if active_tab == "textures":
+        if library_mode:
+            # A lista da biblioteca ocupa o espaço das abas (as abas continuam clicáveis).
+            pass
+        elif active_tab == "textures":
             for position, (texture_id, name, thumb) in enumerate(textures):
                 column, row = position % 8, position // 8
                 box = (16 + column * 58, 560 + row * 56,
@@ -207,7 +213,8 @@ class EditorHud:
             draw.text((23, 505), query, font=small_font,
                       fill=(240, 228, 195, 255) if search_mode else (165, 178, 195, 255))
             for index, label in enumerate(filters):
-                box = (14 + index * 78, 530, 14 + index * 78 + 74, 552)
+                # Sete filtros (Todas, Luz, Pedra, Madeira, Concreto, Natureza, Favoritas) cabem na largura do painel.
+                box = (14 + index * 67, 530, 14 + index * 67 + 63, 552)
                 self._filter_boxes[label] = box
                 self._button(draw, box, label, label == active_filter, small_font)
             if not textures:

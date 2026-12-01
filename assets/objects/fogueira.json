@@ -1,0 +1,87 @@
+{
+ "format": "isometricon-voxel-object",
+ "version": 1,
+ "kind": "object",
+ "name": "fogueira",
+ "size": [
+  3,
+  1,
+  3
+ ],
+ "materials": [
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "cobblestone",
+   "light": 0
+  },
+  {
+   "color": [
+    255,
+    180,
+    110
+   ],
+   "texture": "campfire_log_lit",
+   "light": 12
+  }
+ ],
+ "voxels": [
+  [
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   1,
+   1
+  ],
+  [
+   0,
+   0,
+   2,
+   0
+  ],
+  [
+   1,
+   0,
+   0,
+   1
+  ],
+  [
+   1,
+   0,
+   1,
+   1
+  ],
+  [
+   1,
+   0,
+   2,
+   1
+  ],
+  [
+   2,
+   0,
+   0,
+   0
+  ],
+  [
+   2,
+   0,
+   1,
+   1
+  ],
+  [
+   2,
+   0,
+   2,
+   0
+  ]
+ ]
+}

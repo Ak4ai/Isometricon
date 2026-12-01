@@ -14,7 +14,7 @@ from typing import List, Sequence
 import numpy as np
 
 from src.editor.map_project import MapProject
-from src.editor.voxel_object import EMPTY, VoxelObject
+from src.editor.voxel_object import EMPTY, VoxelMaterial, VoxelObject
 from src.world.light_blocks import light_for_block
 
 MAX_POINT_LIGHTS = 8
@@ -32,23 +32,64 @@ class PointLight:
         return tuple(component * self.intensity for component in self.color)  # type: ignore[return-value]
 
 
+def _emissive_clusters(obj: VoxelObject) -> List[List[tuple[int, int, int]]]:
+    """Grupos de voxels luminosos que se tocam (até na diagonal).
+
+    Cada grupo vira **uma** luz: um lampião tem cinco voxels de chama separados
+    por uma célula, e sem agrupar ele sozinho gastava cinco das oito luzes do
+    shader. O grupo mais forte vem primeiro, para sobreviver ao limite.
+    """
+    emissive: dict[tuple[int, int, int], VoxelMaterial] = {}
+    for x, y, z in np.argwhere(obj.blocks != EMPTY):
+        cell = (int(x), int(y), int(z))
+        material = obj.materials[obj.get(*cell)]
+        if material.light > 0:
+            emissive[cell] = material
+    clusters: List[List[tuple[int, int, int]]] = []
+    seen: set[tuple[int, int, int]] = set()
+    for start in sorted(emissive):
+        if start in seen:
+            continue
+        seen.add(start)
+        stack = [start]
+        group: List[tuple[int, int, int]] = []
+        while stack:
+            cell = stack.pop()
+            group.append(cell)
+            x, y, z = cell
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        if not (dx or dy or dz):
+                            continue
+                        neighbour = (x + dx, y + dy, z + dz)
+                        if neighbour in emissive and neighbour not in seen:
+                            seen.add(neighbour)
+                            stack.append(neighbour)
+        clusters.append(group)
+    clusters.sort(key=lambda group: (-max(emissive[cell].light for cell in group), group[0]))
+    return clusters
+
+
 def _collect(obj: VoxelObject, offset: tuple[int, int, int] = (0, 0, 0),
              limit: int = MAX_POINT_LIGHTS) -> List[PointLight]:
+    """Uma luz por grupo de voxels luminosos: o centro do grupo, o nível mais alto e a cor média."""
     lights: List[PointLight] = []
-    cells = [(int(x), int(y), int(z)) for x, y, z in np.argwhere(obj.blocks != EMPTY)]
-    for x, y, z in cells:
-        material = obj.materials[obj.get(x, y, z)]
-        if material.light <= 0:
-            continue
-        r, g, b = (component / 255.0 for component in material.color)
-        lights.append(PointLight(
-            (offset[0] + x + 0.5, offset[1] + y + 0.5, offset[2] + z + 0.5),
-            (r, g, b),
-            5.0 + material.light * 0.55,
-            material.light / 15.0,
-        ))
+    for group in _emissive_clusters(obj):
         if len(lights) >= limit:
             break
+        materials = [obj.materials[obj.get(*cell)] for cell in group]
+        level = max(material.light for material in materials)
+        count = len(materials)
+        colour = tuple(  # type: ignore[arg-type]
+            sum(material.color[channel] for material in materials) / (255.0 * count)
+            for channel in range(3)
+        )
+        centre = tuple(  # type: ignore[arg-type]
+            offset[axis] + sum(cell[axis] for cell in group) / count + 0.5
+            for axis in range(3)
+        )
+        lights.append(PointLight(centre, colour, 5.0 + level * 0.55, level / 15.0))
     return lights
 
 

@@ -11,29 +11,29 @@
  "materials": [
   {
    "color": [
-    92,
-    62,
-    38
+    255,
+    255,
+    255
    ],
    "texture": "oak_planks",
    "light": 0
   },
   {
    "color": [
-    55,
-    48,
-    42
+    255,
+    255,
+    255
    ],
-   "texture": "black_concrete",
+   "texture": "deepslate_tiles",
    "light": 0
   },
   {
    "color": [
     255,
-    212,
-    105
+    236,
+    190
    ],
-   "texture": "yellow_concrete",
+   "texture": "glowstone",
    "light": 15
   }
  ],

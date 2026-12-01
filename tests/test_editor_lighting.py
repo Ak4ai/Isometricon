@@ -14,8 +14,12 @@ def test_material_light_round_trip_and_reuse():
     assert loaded.get(0, 0, 0) == 1
 
 
+LIGHT_OBJECTS = ("lampiao", "lanterna", "tocha", "lampada_glowstone", "lampada_marinha",
+                 "lampada_end_rod", "fogueira", "vela", "cogumelo_luminoso")
+
+
 def test_default_lamp_objects_are_emissive():
-    for name in ("lampiao", "lanterna", "tocha"):
+    for name in LIGHT_OBJECTS:
         obj = VoxelObject.load(f"assets/objects/{name}.json")
         assert any(material.light > 0 for material in obj.materials), name
 
@@ -73,3 +77,44 @@ def test_object_mesh_marks_lamp_material_as_emissive():
     lamp = VoxelObject.load("assets/objects/lampiao.json")
     data = build_mesh_data(lamp, MaterialAtlas())
     assert (data.vertices[:, 8:11] > 1.0).any()
+
+
+def test_each_light_object_is_a_single_point_light():
+    """Um lampião tem cinco voxels de chama, mas é UMA luz (senão gasta o orçamento de oito)."""
+    for name in LIGHT_OBJECTS:
+        lamp = VoxelObject.load(f"assets/objects/{name}.json")
+        project = MapProject(VoxelObject((16, 8, 16), "mapa", "map"), [PlacedObject(lamp, (2, 1, 2))])
+        lights = collect_lights(project)
+        assert len(lights) == 1, name
+        assert lights[0].intensity > 0 and lights[0].radius > 5.0
+
+
+def test_two_lamps_are_two_lights():
+    torch = VoxelObject.load("assets/objects/tocha.json")
+    project = MapProject(VoxelObject((16, 8, 16), "mapa", "map"),
+                         [PlacedObject(torch, (1, 1, 1)), PlacedObject(torch, (10, 1, 10))])
+    lights = collect_lights(project)
+    assert len(lights) == 2
+    xs = sorted(light.position[0] for light in lights)
+    assert xs[0] < xs[1]
+
+
+def test_light_object_materials_match_the_minecraft_light_levels():
+    """A luz gravada em cada material é a do bloco do Minecraft — a mesma que o mundo infere."""
+    from src.world.light_blocks import light_for_block
+    for name in LIGHT_OBJECTS:
+        obj = VoxelObject.load(f"assets/objects/{name}.json")
+        for material in obj.materials:
+            found = light_for_block(material.texture)
+            expected = found[0] if found is not None else 0
+            assert material.light == expected, (name, material.texture)
+
+
+def test_editor_atlas_has_the_minecraft_light_textures():
+    from src.editor.material_atlas import MaterialAtlas
+    atlas = MaterialAtlas()
+    assert len(atlas.tile_names) == 32
+    for name in ("lantern", "soul_lantern", "torch", "glowstone", "sea_lantern",
+                 "campfire_log_lit", "candle_lit", "end_rod", "shroomlight"):
+        assert name in atlas.tile_names, name
+        assert atlas.tile_rects[name] != atlas.tile_rects["white_concrete"]

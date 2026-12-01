@@ -1,0 +1,60 @@
+{
+ "format": "isometricon-voxel-object",
+ "version": 1,
+ "kind": "object",
+ "name": "lampada_end_rod",
+ "size": [
+  1,
+  3,
+  1
+ ],
+ "materials": [
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "stone_bricks",
+   "light": 0
+  },
+  {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "texture": "quartz_block_side",
+   "light": 0
+  },
+  {
+   "color": [
+    230,
+    225,
+    255
+   ],
+   "texture": "end_rod",
+   "light": 14
+  }
+ ],
+ "voxels": [
+  [
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   1,
+   0,
+   1
+  ],
+  [
+   0,
+   2,
+   0,
+   2
+  ]
+ ]
+}
