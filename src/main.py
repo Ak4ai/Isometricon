@@ -2512,7 +2512,10 @@ def main() -> None:
                     structure_light_cache["key"] = light_key
                     structure_light_cache["lights"] = collect_structure_lights(
                     structures, near=tuple(player_token.position))
-                apply_lights(shader, structure_light_cache["lights"])
+                # o `model` leva a posição local da lâmpada para o mesmo espaço dos
+                # vértices (o tabuleiro gira com Q/E); sem ele a luz não acompanha a
+                # construção e as poças ficam na posição antiga.
+                apply_lights(shader, structure_light_cache["lights"], model)
             view_projection = projection @ view
             shader.set_bool("u_WorldStyle", True)  # luz e cor do mundo (o personagem usa a luz de sempre)
             shadow_renderer.apply(shader, model)

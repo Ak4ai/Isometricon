@@ -275,6 +275,15 @@ exportado vira o bloco de verdade no mundo (`minecraft:oak_slab`,
 `minecraft:torch`...), então a laje carimbada aqui aparece como laje no
 `/schem`.
 
+### Luz e rotação do tabuleiro
+
+As luzes pontuais nascem no espaço local do projeto e são transformadas pelo
+`model` da câmera antes de ir ao shader — é o que mantém a poça em volta da
+lâmpada quando o tabuleiro gira com `Q`/`E`. O mundo faz o mesmo para as luzes
+das construções. Para conferir, `python scripts/audit_light_angles.py` gira 12
+ângulos e grava a folha de contato em `artifacts/light_angles.png`; o teste
+`tests/test_light_space.py` trava a transformação.
+
 ### Como o item é desenhado (fidelidade ao mundo)
 
 O editor reaproveita o modelador do mundo, mas com três cuidados de textura:
