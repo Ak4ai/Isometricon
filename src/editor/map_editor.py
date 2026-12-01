@@ -100,7 +100,8 @@ def _display_path(path: str) -> str:
 class _ObjectProvider:
     """VoxelLookup do projeto inteiro (base + objetos colocados)."""
 
-    def __init__(self, project: MapProject) -> None:
+    def __init__(
+        self, project: MapProject) -> None:
         self.project = project
 
     def get_block_at(self, x: int, y: int, z: int) -> BlockType:
@@ -114,6 +115,7 @@ class MapEditor:
         map_path: str | None = None,
         create_gl: bool = True,
         library_dir: str | None = None,
+        shadows_compat: bool | None = None,
     ) -> None:
         self.create_gl = bool(create_gl)
         self.particles = ParticleSystem()
@@ -121,7 +123,7 @@ class MapEditor:
         self.particles_enabled = True
         self._ember_timer = 0.0
         # sombra do sol: o mesmo SunShadowRenderer do jogo sobre uma janela montada do projeto
-        self.shadows = EditorShadows() if self.create_gl else None
+        self.shadows = EditorShadows(shadows_compat) if self.create_gl else None
         self.shadows_enabled = True
         self._shadows_dirty = True
         self._shadows_cooldown = 0.0

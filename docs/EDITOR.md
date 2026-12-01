@@ -344,6 +344,18 @@ exportado vira o bloco de verdade no mundo (`minecraft:oak_slab`,
 `minecraft:torch`...), então a laje carimbada aqui aparece como laje no
 `/schem`.
 
+### Sombras e o macOS
+
+O editor usa o mesmo `SunShadowRenderer` do jogo: monta uma janela 48×32×48 a
+partir do mapa e deixa o shader lançar os raios do sol. As **formas dos blocos
+parciais** (laje, planta, lanterna) entram na janela, então `--full-shadows` faz
+a lanterna projetar a sombra da lanterna, e não a de um cubo inteiro.
+
+No macOS o padrão é a variante **compat** (só cubos, a mesma que o jogo usa por
+causa do driver Metal). Ela continua funcionando em qualquer Mac; a variante
+completa foi testada no M2 com `--full-shadows` e renderiza sem erro. Para
+voltar: `--compat-shadows`.
+
 ### Luz e rotação do tabuleiro
 
 As luzes pontuais nascem no espaço local do projeto e são transformadas pelo

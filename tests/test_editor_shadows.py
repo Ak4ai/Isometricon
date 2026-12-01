@@ -5,9 +5,10 @@ import numpy as np
 from src.editor.items import ITEMS
 from src.editor.lighting import collect_lights
 from src.editor.map_project import MapProject
-from src.editor.shadows import project_solid, window_cells
+from src.editor.shadows import EditorShadows, project_shapes, project_solid, window_cells
 from src.editor.voxel_object import VoxelMaterial, VoxelObject
-from src.rendering.sun_shadows import SOLID_VALUE, mask_values
+from src.rendering.sun_shadows import (DETAIL_CUBES, DETAIL_FULL, PARTIAL_VALUE, SOLID_VALUE,
+                                       mask_values)
 
 
 def _minimal_project() -> MapProject:
@@ -55,3 +56,33 @@ def test_shadow_mask_covers_only_what_exists():
     assert int(solid.sum()) == 10 * 10 + 2
     assert solid[4, 1, 5] and solid[7, 1, 7]
     assert not solid[4, 2, 5]
+
+
+def test_item_shapes_are_in_the_shadow_window():
+    """A lanterna leva a forma dela (não um cubo); o glowstone continua cubo (0)."""
+    project = _minimal_project()
+    shapes = project_shapes(project)
+    assert int(shapes[4, 1, 5]) > 0, "a lanterna tem forma de sombra própria"
+    assert int(shapes[7, 1, 7]) == 0, "o bloco luminoso é cubo cheio"
+    cells, origin = window_cells(project)
+    assert int(cells.shapes[4 - origin[0], 1 - origin[1], 5 - origin[2]]) == int(shapes[4, 1, 5])
+
+
+def test_full_detail_uses_the_shapes_and_compat_uses_cubes():
+    project = _minimal_project()
+    cells, origin = window_cells(project)
+    cell = (4 - origin[0], 1 - origin[1], 5 - origin[2])
+    assert int(mask_values(cells, DETAIL_CUBES)[cell]) == SOLID_VALUE   # compat: cubo
+    assert int(mask_values(cells, DETAIL_FULL)[cell]) == PARTIAL_VALUE  # completo: caixas do item
+
+
+def test_shadow_detail_follows_the_platform_flag():
+    """O editor aceita o mesmo par de flags do jogo (--full-shadows / --compat-shadows)."""
+    compat = EditorShadows(compat=True)
+    full = EditorShadows(compat=False)
+    try:
+        assert compat.renderer.detail == DETAIL_CUBES
+        assert full.renderer.detail == DETAIL_FULL
+    finally:
+        compat.delete()
+        full.delete()
