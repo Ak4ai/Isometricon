@@ -109,25 +109,25 @@ STEPS: tuple[TutorialStep, ...] = (
         demo="rotate",
     ),
     TutorialStep(
-        key="projecoes", title="Ortográfica × perspectiva", topic="Projeções", lecture="14, 18",
+        key="projecoes", title="Três vistas para o mapa", topic="Projeções", lecture="14, 18",
         summary="A projeção leva do espaço da câmera ao clip: a ortográfica mantém paralelas; a perspectiva divide por w e converge para o ponto de fuga.",
         bullets=(
-            "Ortográfica: a isométrica do jogo, sem distorção.",
-            "Perspectiva: FOV de 18°, com a matriz de perspectiva; PageUp/PageDown inclinam.",
-            "Aperte P neste passo: só a matriz de projeção muda, a cena e o modelo continuam os mesmos.",
+            "P cicla isométrica → topo → perspectiva: a topo é ortográfica de cima e serve para desenhar ruas no plano.",
+            "A perspectiva (FOV de 18°) confere a rua em primeira pessoa; PageUp/PageDown inclinam.",
+            "Só a câmera e a matriz de projeção mudam; a cena e o modelo continuam os mesmos.",
         ),
-        ours=("O interruptor de projeção no editor (tecla P), com a matriz do jogo.",),
+        ours=("As três vistas do editor (tecla P): isométrica, topo e perspectiva.",),
         demo="projection",
     ),
     TutorialStep(
-        key="curvas", title="Curvas", topic="Curvas", lecture="21",
-        summary="A curva matemática é contínua e a tela é discreta: amostramos pontos e ligamos por segmentos; com muitos parece suave, com poucos fica poligonal.",
+        key="curvas", title="Curvas: estradas e portais", topic="Curvas", lecture="21",
+        summary="A curva matemática é contínua e a tela é discreta: amostramos B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2 e cada amostra vira uma célula da estrada.",
         bullets=(
-            "B carimba o arco de Bézier quadrática B(t) = (1−t)²P0 + 2(1−t)tP1 + t²P2, com 64 amostras.",
-            "A roda de cor (polares) e o pulso do cursor (seno) também são curvas.",
-            "Os cantos arredondados da interface são arcos de raio fixo.",
+            "B: 3 cliques — o início (P0), o controle (P1) e o fim (P2); o traçado aparece antes do último clique.",
+            "Shift+B: um portal (pernas + semicírculo) atravessado na direção da estrada.",
+            "Na vista de topo (P) se planeja a rua; na isométrica e na perspectiva se confere o resultado.",
         ),
-        ours=("A ferramenta de arco (B): a curva vira geometria no mapa.",),
+        ours=("A ferramenta de estrada e portal (B / Shift+B) para montar mapas de RPG.",),
         demo="curves",
     ),
     TutorialStep(
@@ -450,17 +450,20 @@ class Tutorial:
         editor.stamp_rotation = 90
 
     def _demo_projection(self, editor, camera) -> None:
-        # o passo é interativo: começa na ortográfica e a tecla P alterna na hora
-        if camera is not None:
-            camera.perspective = False
-        editor.status = "Projeção: aperte P para alternar ortográfica/perspectiva."
+        # o passo é interativo: começa na vista de topo (planta) e a tecla P cicla as três
+        editor.set_view("topo")
+        editor.status = "Vista: aperte P para ciclar isométrica → topo → perspectiva."
 
     def _demo_curves(self, editor, camera) -> None:
         editor.tool = "build"
-        editor.custom_colour = (90, 170, 235)
+        editor.brush_size = 2          # a estrada fica com 2 células e o portal com 5 de vão
+        editor.set_view("isometrica")
+        _select_texture(editor, "cobblestone")
         if self._is_demo(editor):
-            editor.cursor = (6, 0, 15)
-            editor.stamp_curve()   # idempotente: as células já ocupadas são puladas
+            # estrada em curva (P0, P1, P2) e o portal no fim dela
+            editor.build_road((3, 0, 17), (10, 0, 11), (18, 0, 17), width=2)
+            editor._build_arch((18, 0, 17))
+            editor.status = "Estrada: B (3 cliques) · Portal: Shift+B · Vista de topo: P"
 
     def _demo_surfaces(self, editor, camera) -> None:
         editor.active_tab = "textures"
