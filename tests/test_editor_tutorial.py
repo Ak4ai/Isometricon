@@ -1,0 +1,182 @@
+"""Modo tutorial, curvas, projeções, partículas, sombras e a cena de demonstração."""
+
+from pathlib import Path
+
+import glfw
+import numpy as np
+import pytest
+
+from src.camera import IsometricCamera
+from src.editor.map_editor import MapEditor
+from src.editor.map_project import MapProject
+from src.editor.particles import MAX_PARTICLES, ParticleSystem
+from src.editor.shadows import project_solid, window_cells, window_origin
+from src.editor.tutorial import STEPS, Tutorial, build_demo_project, render_card
+from src.editor.voxel_object import VoxelMaterial, VoxelObject
+from src.math import vec3
+
+OBJECTIVE = {
+    "Primitivas gráficas": 2.5, "Cores": 2.5, "Translação": 2.5, "Escala": 2.5,
+    "Rotação": 2.5, "Projeções": 2.5, "Curvas": 2.5, "Superfícies": 3.0,
+    "Iluminação": 3.0, "Sombra": 3.0, "Brilho": 3.0, "Sistema de partículas": 3.0,
+}
+
+
+def _editor() -> MapEditor:
+    return MapEditor(camera=IsometricCamera(target=vec3(8, 5, 8), ortho_size=12), create_gl=False)
+
+
+def test_tutorial_covers_every_objective_criterion_with_its_weight():
+    seen = {}
+    for step in STEPS:
+        seen.setdefault(step.criterion, []).append(step.weight)
+    for criterion, weight in OBJECTIVE.items():
+        assert criterion in seen, criterion
+        assert seen[criterion] == [weight], (criterion, seen[criterion])
+    # os objetivos somam 32,5 e os dois subjetivos fecham os 40,0 da tabela
+    objective_total = sum(OBJECTIVE.values())
+    assert objective_total == pytest.approx(32.5)
+    subjective = sum(step.weight for step in STEPS if step.criterion in ("Criatividade", "Conteúdo extra"))
+    assert subjective == pytest.approx(7.5)
+    assert objective_total + subjective == pytest.approx(40.0)
+
+
+def test_every_step_has_content():
+    for step in STEPS:
+        assert step.title and step.summary, step.key
+        assert step.bullets and step.ours, step.key
+        for line in step.bullets + step.ours:
+            assert isinstance(line, str) and line.strip()
+
+
+def test_tutorial_navigation_and_keys():
+    tutorial = Tutorial(start=0)
+    assert tutorial.step.key == STEPS[0].key
+    tutorial.next()
+    assert tutorial.index == 1
+    tutorial.next()
+    tutorial.prev()
+    assert tutorial.index == 1
+    tutorial.first()
+    assert tutorial.index == 0
+    tutorial.last()
+    assert tutorial.index == len(STEPS) - 1
+    tutorial.next()
+    assert tutorial.index == len(STEPS) - 1     # não passa do fim
+
+    assert tutorial.key(glfw.KEY_LEFT, glfw.PRESS) is True
+    assert tutorial.index == len(STEPS) - 2
+    assert tutorial.key(glfw.KEY_RIGHT, glfw.PRESS) is True
+    assert tutorial.key(glfw.KEY_HOME, glfw.PRESS) is True
+    assert tutorial.index == 0
+    assert tutorial.key(glfw.KEY_ESCAPE, glfw.PRESS) is True
+    assert tutorial.active is False
+    assert tutorial.key(glfw.KEY_RIGHT, glfw.PRESS) is False   # fechado não consome tecla
+
+
+def test_card_is_rendered_with_the_title_and_the_criterion():
+    image = render_card(STEPS[0], 0, len(STEPS))
+    assert image.mode == "RGBA" and image.width > 400 and image.height > 200
+    filled = np.asarray(image)[:, :, 3] > 0
+    assert filled.mean() > 0.7          # o cartão cobre a maior parte da imagem
+
+
+def test_every_step_applies_without_gl_and_keeps_the_editor_sane():
+    editor = _editor()
+    editor.load_project(build_demo_project(), "demo")
+    camera = editor.camera
+    for index, step in enumerate(STEPS):
+        tutorial = Tutorial(start=index)
+        tutorial.apply(editor, camera)
+        assert editor.tool in ("build", "paint", "erase", "select", "stamp"), step.key
+        assert 0.0 <= camera.board_rotation < 360.0 or step.key == "intro"
+    # a curva do passo 8 fica no mapa
+    assert editor.map.get(6, 6, 15) >= 0
+
+
+def test_demo_scene_has_the_pieces_the_tutorial_talks_about():
+    project = build_demo_project()
+    assert project.size == (22, 9, 20)
+    assert project.voxel_count > 100
+    assert project.objects, "o tutorial mostra um objeto carimbado"
+    cells = {(x, y, z) for x in range(22) for y in range(9) for z in range(20) if project.occupied(x, y, z)}
+    assert (17, 5, 13) in cells        # torre da sombra
+    assert (5, 1, 13) in cells         # lâmpada
+
+
+def test_load_project_switches_aliases_and_fits_the_camera():
+    editor = _editor()
+    project = build_demo_project()
+    editor.load_project(project)
+    assert editor.map is project.base and editor.objects is project.objects
+    assert editor.grid_size == (22, 9, 20)
+    assert editor.camera.ortho_size >= 20.0
+
+
+def test_arch_is_a_bezier_curve():
+    editor = _editor()
+    editor.cursor = (8, 0, 8)
+    editor.brush_size = 2          # raio 4
+    assert editor.stamp_curve()
+    cells = [(x, y, z) for x in range(16) for y in range(16) for z in range(16) if editor.map.get(x, y, z) >= 0]
+    assert cells
+    assert {cell[2] for cell in cells} == {8}, "o arco é desenhado num plano"
+    top = max(cells, key=lambda cell: cell[1])
+    assert top[1] == 4 and abs(top[0] - 8) <= 1, "o topo do arco fica no meio e na altura do raio"
+    assert min(cell[0] for cell in cells) == 4 and max(cell[0] for cell in cells) == 12
+    # repetir não duplica nem estoura
+    assert editor.stamp_curve() is False
+
+
+def test_p_key_toggles_the_projection():
+    editor = _editor()
+    editor.camera.perspective = False
+    assert editor.handle_key(glfw.KEY_P, glfw.PRESS, 0) is True
+    assert editor.camera.perspective is True
+    editor.handle_key(glfw.KEY_P, glfw.PRESS, 0)
+    assert editor.camera.perspective is False
+
+
+def test_particles_live_shrink_and_build_geometry():
+    system = ParticleSystem()
+    system.ember((1.0, 2.0, 3.0), (1.0, 0.7, 0.3), 4)
+    system.dust((0.0, 0.0, 0.0), (0.5, 0.5, 0.5), 8)
+    assert system.count == 12
+    system.update(0.05)
+    vertices, indices = system.build((0.0, 0.0, 0.125, 0.1))
+    assert len(vertices) == system.count * 24 and len(indices) == system.count * 36
+    assert vertices[:, 8:11].max() > 1.0          # a brasa emite (canal > 1)
+    assert vertices[:, 8:11].min() >= 0.0
+    for _ in range(40):
+        system.update(0.05)
+    assert system.count == 0
+
+    for _ in range(300):
+        system.ember((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), 1)
+    assert system.count <= MAX_PARTICLES
+
+
+def test_shadow_window_wraps_the_project():
+    project = MapProject(VoxelObject((8, 4, 8), "mapa", "map"))
+    stone = project.base.add_material(VoxelMaterial((150, 150, 150), "stone", 0))
+    for x in range(8):
+        for z in range(8):
+            project.base.set(x, 0, z, stone)
+    project.base.set(3, 1, 3, stone)
+    origin = window_origin(project.size)
+    assert origin == (-20, -14, -20)
+    cells, returned = window_cells(project)
+    assert returned == origin
+    assert cells.solid.shape == (48, 32, 48)
+    assert int(cells.solid.sum()) == 65
+    assert cells.solid[3 - origin[0], 1 - origin[1], 3 - origin[2]]
+    assert project_solid(project)[3, 1, 3]
+    assert cells.blocks.max() > 0
+
+
+def test_hud_has_the_tutorial_button():
+    from src.editor.editor_hud import ACTIONS
+
+    assert ("tutorial", "Tutorial") in ACTIONS
+    source = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    assert "--tutorial" in source
