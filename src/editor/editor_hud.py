@@ -197,10 +197,10 @@ class EditorHud:
             pass
         elif active_tab == "textures":
             for position, (texture_id, name, thumb) in enumerate(textures):
-                column, row = position % 8, position // 8
-                # 8 x 6 tiles (48): 38 px cada, para as 43 texturas caberem acima do rodapé
-                box = (16 + column * 56, 556 + row * 41,
-                       16 + column * 56 + 38, 556 + row * 41 + 38)
+                column, row = position % 9, position // 9
+                # 9 x 6 (54) tiles de 38 px: as 49 texturas cabem acima do rodapé
+                box = (16 + column * 46, 556 + row * 41,
+                       16 + column * 46 + 38, 556 + row * 41 + 38)
                 self._texture_boxes[texture_id] = box
                 if thumb.size != (38 * RENDER_SCALE, 38 * RENDER_SCALE):
                     thumb = thumb.resize((38 * RENDER_SCALE, 38 * RENDER_SCALE), Image.Resampling.NEAREST)

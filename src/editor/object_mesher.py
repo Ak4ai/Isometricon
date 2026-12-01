@@ -15,9 +15,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from src.editor.items import texture_for
 from src.editor.material_atlas import MaterialAtlas
 from src.editor.voxel_object import EMPTY, VoxelMaterial, VoxelObject
 from src.world.block_shapes import FACES as _SHAPE_FACES, Quad, box_face_quad, quad_vertices, shape_for
+from src.world.light_blocks import light_for_block
 
 # Mesma convenção do ChunkMesher: CCW visto de fora, em [0, 1]^3.
 _NORMALS = (
@@ -37,8 +39,6 @@ _TOP_UVS = np.array([(0, 1), (1, 1), (1, 0), (0, 0)], dtype=np.float32)
 _QUAD_INDICES = np.array([0, 1, 2, 2, 3, 0], dtype=np.uint32)
 # Um plano da forma (``quad_vertices``) sai com os dois lados: 8 vértices, dois quads.
 _PLANE_INDICES = np.array([0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4], dtype=np.uint32)
-# Deslocamento do vizinho de cada face da forma, na ordem de ``block_shapes.FACES``.
-_SHAPE_NEIGHBOURS = tuple(entry[0] for entry in _SHAPE_FACES)
 
 
 @dataclass
@@ -57,8 +57,34 @@ class ObjectMeshData:
 
 
 def _tint(material: VoxelMaterial) -> np.ndarray:
-    return (np.asarray(material.color, dtype=np.float32) / 255.0
-            * (1.0 + 0.9 * material.light / 15.0))
+    """A cor do vértice.
+
+    Cubo luminoso (os objetos lampião/lanterna/tocha) recebe a cor quente do
+    bloco, como o mundo faz: é o brilho que o material promete. Já o **item**
+    mantém a cor do material: a lanterna/tocha tem a forma certa e a própria
+    textura acesa, e o brilho de casca escondia o desenho (o mundo desenha o
+    bloco parcial sem esse reforço).
+    """
+    base = np.asarray(material.color, dtype=np.float32) / 255.0
+    if material.light <= 0 or material.item:
+        return base
+    found = light_for_block(material.texture)
+    warm = np.asarray(found[1] if found is not None else (1.0, 0.78, 0.38), dtype=np.float32)
+    boost = 1.0 + 0.9 * material.light / 15.0
+    return np.maximum(base, warm * boost)
+
+
+def _shape_rect(rect: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    """O retângulo do tile com o V invertido, para as formas.
+
+    O atlas do editor é enviado à GPU com ``FLIP_TOP_BOTTOM`` (a convenção dos
+    cubos), mas ``box_face_quad``/``quad_vertices`` — os mesmos do mundo — mapeiam
+    o V de baixo para cima na imagem. Sem esta inversão o item lê a metade errada
+    do tile: o bolo pegava a parte transparente do ``cake_side`` e a tocha lia a
+    faixa de chama espelhada.
+    """
+    u0, v0, u1, v1 = rect
+    return (u0, v1, u1, v0)
 
 
 def _cube_uv(face: int, rect: tuple[float, float, float, float]) -> np.ndarray:
@@ -164,7 +190,9 @@ def _build_with_items(obj: VoxelObject, atlas: MaterialAtlas) -> ObjectMeshData:
         material = obj.materials[int(blocks[x, y, z])]
         rect = atlas.uv_for(material.texture)
         tint = _tint(material)
-        corner = np.array([x, y, z], dtype=np.float32) - 0.5
+        # `box_face_quad`/`quad_vertices` recebem o canto MÍNIMO da célula, e o cubo
+        # do caminho rápido também nasce em (x, y, z): nada de deslocar meia célula.
+        corner = np.array([x, y, z], dtype=np.float32)
         parts = shape_for(material.item) if material.item else None
         if parts is None:
             for face in range(6):
@@ -183,17 +211,22 @@ def _build_with_items(obj: VoxelObject, atlas: MaterialAtlas) -> ObjectMeshData:
             continue
         for part in parts:
             if isinstance(part, Quad):
-                plane = quad_vertices(part, corner, rect, color=tuple(float(c) for c in tint))
+                name = part.texture or texture_for(material.item, "side", material.texture)
+                plane = quad_vertices(part, corner, _shape_rect(atlas.uv_for(name)),
+                                      color=tuple(float(c) for c in tint))
                 vertex_arrays.append(plane)
                 index_arrays.append(_PLANE_INDICES + offset)
                 offset += 8
                 quad_count += 2          # o plano sai frente e verso
                 continue
-            for face in range(6):
-                dx, dy, dz = _SHAPE_NEIGHBOURS[face]
+            for face, entry in enumerate(_SHAPE_FACES):
+                (dx, dy, dz), _normal, face_key = entry[0], entry[1], entry[2]
                 if part.covers_face(face) and full[x + 1 + dx, y + 1 + dy, z + 1 + dz]:
                     continue
-                quad = box_face_quad(part, face, corner, rect)
+                # a peça pode pedir a própria textura (porta, tapete); senão o bloco
+                # resolve topo/base/lateral (arenito, bolo) e o material é o padrão
+                name = part.texture or texture_for(material.item, face_key, material.texture)
+                quad = box_face_quad(part, face, corner, _shape_rect(atlas.uv_for(name)))
                 quad[:, 8:11] = tint
                 vertex_arrays.append(quad)
                 index_arrays.append(_QUAD_INDICES + offset)

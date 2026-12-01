@@ -113,7 +113,7 @@ def test_light_object_materials_match_the_minecraft_light_levels():
 def test_editor_atlas_has_the_minecraft_light_textures():
     from src.editor.material_atlas import MaterialAtlas
     atlas = MaterialAtlas()
-    assert len(atlas.tile_names) == 43  # 32 de construção/luz + as dos itens (plantas, barras, vaso...)
+    assert len(atlas.tile_names) == 52  # construção/luz + itens + texturas por face + variantes _sprite
     for name in ("lantern", "soul_lantern", "torch", "glowstone", "sea_lantern",
                  "campfire_log_lit", "candle_lit", "end_rod", "shroomlight"):
         assert name in atlas.tile_names, name
